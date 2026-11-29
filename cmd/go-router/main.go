@@ -35,14 +35,26 @@ func main() {
 	openCodeConnection := flag.String("opencode-go-chat-connection", "", "stable, nonsecret operator connection ID for OpenCode Go Chat")
 	initJournal := flag.String("init-synthetic-journal", "", "exclusively initialize a journal in an existing absolute private directory and exit")
 	initChatJournal := flag.String("init-generic-chat-journal", "", "exclusively initialize a generic Chat journal and exit")
+	initProviderJournal := flag.String("init-provider-journal", "", "exclusively initialize a provider dispatch journal and exit")
+	var embeddings embeddingOptions
+	embeddings.flags(flag.CommandLine)
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	if *initJournal != "" || *initChatJournal != "" {
+	initProviderRequested := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "init-provider-journal" {
+			initProviderRequested = true
+		}
+	})
+	if *initJournal != "" || *initChatJournal != "" || initProviderRequested {
 		dir := *initJournal
 		if *initChatJournal != "" {
 			dir = *initChatJournal
+		}
+		if initProviderRequested {
+			dir = *initProviderJournal
 		}
 		if flag.NFlag() != 1 || flag.NArg() != 0 {
 			logger.Error("journal initialization is a standalone operation")
@@ -86,6 +98,20 @@ func main() {
 	if headersConfigured && !genericEnabled {
 		logger.Error("generic Chat outbound headers require the generic Chat pilot")
 		os.Exit(1)
+	}
+	embeddingsEnabled, modeErr := embeddingMode(flag.CommandLine)
+	if modeErr != nil {
+		logger.Error("invalid Embeddings serving mode", "err", modeErr)
+		os.Exit(1)
+	}
+	if embeddingsEnabled {
+		pilot, cleanup, err := prepareEmbeddings(*addr, embeddings)
+		if err != nil {
+			logger.Error("invalid Embeddings configuration", "err", err)
+			os.Exit(1)
+		}
+		inference = pilot
+		defer cleanup()
 	}
 	if genericEnabled || *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *xiaomiRegion != "" || *openCodeModels != "" || *openCodeConnection != "" || *genericJournal != "" {
 		var headersJSON *string
