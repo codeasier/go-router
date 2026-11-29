@@ -82,11 +82,15 @@ func (p *Prepared) DecodeMedia(ctx context.Context, response *http.Response, emi
 	if emit != nil {
 		sink = func(data []byte) error { return emit(media, data) }
 	}
+	var projection *nativeChatResponse
+	if p.nativePromptEstimate > 0 {
+		projection = &nativeChatResponse{promptTokens: p.nativePromptEstimate}
+	}
 	var usage *Usage
 	if media == "text/event-stream" {
-		usage, err = decodeStream(ctx, response.Body, sink)
+		usage, err = decodeStream(ctx, response.Body, sink, projection)
 	} else {
-		usage, err = decodeJSON(ctx, response.Body, sink)
+		usage, err = decodeJSON(ctx, response.Body, sink, projection)
 	}
 	if err != nil {
 		return out, err
@@ -96,7 +100,7 @@ func (p *Prepared) DecodeMedia(ctx context.Context, response *http.Response, emi
 	return out, nil
 }
 
-func decodeJSON(ctx context.Context, reader io.Reader, emit func([]byte) error) (*Usage, error) {
+func decodeJSON(ctx context.Context, reader io.Reader, emit func([]byte) error, projection *nativeChatResponse) (*Usage, error) {
 	body, err := io.ReadAll(io.LimitReader(reader, maxResponse+1))
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -111,14 +115,23 @@ func decodeJSON(ctx context.Context, reader io.Reader, emit func([]byte) error) 
 	if !valid || len(p.Choices) == 0 {
 		return nil, ErrInvalidResponse
 	}
-	usage := p.ConfirmedUsage()
+	usage := originalUsage(p, projection)
+	if projection != nil {
+		body, err = projection.clientJSON(body, false)
+		if err != nil {
+			return nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
 	if emit != nil && emit(body) != nil {
 		return nil, ErrDelivery
 	}
 	return usage, nil
 }
 
-func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error) (*Usage, error) {
+func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error, projection *nativeChatResponse) (*Usage, error) {
 	r := bufio.NewReaderSize(source, chatwire.MaxEvent)
 	remaining := maxResponse
 	var sawChoices, sawUsageFrame bool
@@ -142,6 +155,11 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 			if !sawChoices {
 				return nil, ErrIncompleteSSE
 			}
+			if projection != nil {
+				// Finish with the same fixed frame reserved by the native
+				// encoder, irrespective of upstream comments or line endings.
+				event.Raw = []byte(nativeTerminalFrame)
+			}
 		} else {
 			p, valid := chatwire.ParsePayload(event.Data, "chat.completion.chunk")
 			if !valid && errorPayload(event.Data) {
@@ -160,7 +178,20 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 					return nil, ErrIncompleteSSE
 				}
 				sawUsageFrame = true
-				usage = p.ConfirmedUsage()
+				usage = originalUsage(p, projection)
+			}
+			if projection != nil {
+				data, err := projection.clientJSON(event.Data, true)
+				if err != nil {
+					return nil, err
+				}
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				if data == nil {
+					continue
+				}
+				event.Raw = append(append([]byte("data: "), data...), '\n', '\n')
 			}
 		}
 		if emit != nil && emit(event.Raw) != nil {

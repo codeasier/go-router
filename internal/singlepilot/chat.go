@@ -87,7 +87,8 @@ func GenericConfigured(provider string, names []string, baseURL, key string, hea
 			return Connection{}, err
 		}
 	}
-	if strings.EqualFold(provider, "openrouter") || strings.EqualFold(provider, "volceapi") {
+	switch strings.ToLower(provider) {
+	case "openrouter", "volceapi", "xai", "xiaomi-tokenplan", "xiaomi-tokenplan-cn", "opencode-go":
 		return Connection{}, errors.New("reserved provider ID")
 	}
 	adapter, err := openaichat.New(baseURL)
@@ -99,6 +100,18 @@ func GenericConfigured(provider string, names []string, baseURL, key string, hea
 
 func Volce(names []string, key string) Connection {
 	return Connection{id: "volceapi", key: key, models: append([]string(nil), names...), prepare: openaichat.PrepareVolceParsed}
+}
+
+func XAI(names []string, key string) Connection {
+	return Connection{id: "xai", key: key, models: append([]string(nil), names...), prepare: openaichat.PrepareXAIParsed}
+}
+func Xiaomi(names []string, region, key string) (Connection, error) {
+	if region != "" && region != "sgp" && region != "cn" && region != "ams" {
+		return Connection{}, errors.New("invalid Xiaomi Chat region")
+	}
+	return Connection{id: "xiaomi-tokenplan", key: key, models: append([]string(nil), names...), prepare: func(model string, input *openaichat.ParsedRequest, accept []string) (*openaichat.Prepared, error) {
+		return openaichat.PrepareXiaomiParsed(region, model, input, accept)
+	}}, nil
 }
 
 func NewConnections(log journal, connections ...Connection) (http.Handler, error) {
@@ -124,6 +137,10 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			return nil, errors.New("invalid Chat connection")
 		}
 		models := make([]catalog.ModelSpec, 0, len(c.models))
+		parsed, err := openaichat.ParseClientRequest([]byte(`{"model":"startup"}`))
+		if err != nil {
+			return nil, err
+		}
 		for _, name := range c.models {
 			id := c.id + "/" + name
 			if !attemptlog.ValidRouteIDs(c.id, id, c.id) {
@@ -134,18 +151,14 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 					return nil, errors.New("provider credential overlaps with a public model ID")
 				}
 			}
+			probe, err := c.prepare(name, parsed, []string{"application/json"})
+			if err != nil {
+				return nil, err
+			}
+			if _, err = probe.NewRequest(context.Background(), c.key); err != nil {
+				return nil, err
+			}
 			models = append(models, catalog.ModelSpec{ID: name})
-		}
-		parsed, err := openaichat.ParseClientRequest([]byte(`{"model":"startup"}`))
-		if err != nil {
-			return nil, err
-		}
-		probe, err := c.prepare(c.models[0], parsed, []string{"application/json"})
-		if err != nil {
-			return nil, err
-		}
-		if _, err = probe.NewRequest(context.Background(), c.key); err != nil {
-			return nil, err
 		}
 		specs = append(specs, catalog.ProviderSpec{ID: c.id, Transport: "provider-chat", Models: models})
 		byID[c.id] = c

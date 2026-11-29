@@ -11,9 +11,13 @@ import (
 	"github.com/codeasier/go-router/internal/singlepilot"
 )
 
-func prepareProviderChat(addr, provider, models, base, volce, dir string, headersJSON *string) (*server.Server, func(), error) {
+func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string) (*server.Server, func(), error) {
 	generic := provider != "" || models != "" || base != ""
-	if dir == "" || (!generic && volce == "") || len(models) > 16<<10 || len(volce) > 16<<10 {
+	native := volce != "" || xai != "" || xiaomi != ""
+	if region != "" && xiaomi == "" {
+		return nil, nil, errors.New("Xiaomi region requires Xiaomi Chat models")
+	}
+	if dir == "" || (!generic && !native) || len(models) > 16<<10 || len(volce) > 16<<10 || len(xai) > 16<<10 || len(xiaomi) > 16<<10 {
 		return nil, nil, errors.New("provider Chat requires a journal and bounded model lists")
 	}
 	if generic && (provider == "" || models == "" || base == "") {
@@ -24,8 +28,8 @@ func prepareProviderChat(addr, provider, models, base, volce, dir string, header
 	}
 	options := singlepilot.ChatOptions{HeadersJSON: headersJSON}
 	if proxy, configured := os.LookupEnv("GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL"); configured {
-		if volce != "" {
-			return nil, nil, errors.New("the generic strict proxy cannot be combined with a native VolceAPI connection")
+		if native {
+			return nil, nil, errors.New("the generic strict proxy cannot be combined with a native Chat connection")
 		}
 		options.StrictProxy = &proxy
 	}
@@ -36,10 +40,24 @@ func prepareProviderChat(addr, provider, models, base, volce, dir string, header
 	closeJournal := func() { _ = journal.Close() }
 	names, key := strings.Split(models, ","), os.Getenv("GO_ROUTER_GENERIC_CHAT_KEY")
 	var routes http.Handler
-	if volce == "" {
+	if !native {
 		routes, err = singlepilot.NewConfigured(provider, names, base, key, journal, options)
 	} else {
-		connections := []singlepilot.Connection{singlepilot.Volce(strings.Split(volce, ","), os.Getenv("GO_ROUTER_VOLCE_CHAT_KEY"))}
+		var connections []singlepilot.Connection
+		if volce != "" {
+			connections = append(connections, singlepilot.Volce(strings.Split(volce, ","), os.Getenv("GO_ROUTER_VOLCE_CHAT_KEY")))
+		}
+		if xai != "" {
+			connections = append(connections, singlepilot.XAI(strings.Split(xai, ","), os.Getenv("GO_ROUTER_XAI_CHAT_KEY")))
+		}
+		if xiaomi != "" {
+			c, err := singlepilot.Xiaomi(strings.Split(xiaomi, ","), region, os.Getenv("GO_ROUTER_XIAOMI_CHAT_KEY"))
+			if err != nil {
+				closeJournal()
+				return nil, nil, err
+			}
+			connections = append(connections, c)
+		}
 		if generic {
 			c, configErr := singlepilot.GenericConfigured(provider, names, base, key, headersJSON)
 			if configErr != nil {

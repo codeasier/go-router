@@ -118,8 +118,10 @@ with tempfile.TemporaryDirectory(prefix="go-router-generic-") as tmp:
 
     args = [binary, "-addr", f"127.0.0.1:{port}", "-generic-chat-provider", "custom",
             "-generic-chat-base-url", f"https://127.0.0.1:{peer.server_port}/v1",
-            "-generic-chat-models", "success,interrupt,redirect,cancel,limited,json-only,normalized,schema,tool-repair", "-generic-chat-journal", str(journal), "-volce-chat-models", "kimi-k3"]
-    env = {"GO_ROUTER_VOLCE_CHAT_KEY": "unused-fixture-volce", "GO_ROUTER_GENERIC_CHAT_KEY": "fixture-upstream-key", "SSL_CERT_FILE": str(cert),
+            "-generic-chat-models", "success,interrupt,redirect,cancel,limited,json-only,normalized,schema,tool-repair", "-generic-chat-journal", str(journal), "-volce-chat-models", "kimi-k3", "-xai-chat-models", "grok-fixture",
+            "-xiaomi-chat-models", "mimo-v2.6-pro", "-xiaomi-chat-region", "cn"]
+    env = {"GO_ROUTER_XAI_CHAT_KEY": "unused-xai-fixture", "GO_ROUTER_XIAOMI_CHAT_KEY": "unused-xiaomi-fixture",
+           "GO_ROUTER_VOLCE_CHAT_KEY": "unused-fixture-volce", "GO_ROUTER_GENERIC_CHAT_KEY": "fixture-upstream-key", "SSL_CERT_FILE": str(cert),
            "HTTPS_PROXY": "http://127.0.0.1:1",
            "GO_ROUTER_GENERIC_CHAT_HEADERS_JSON": '{"X-Review-Tenant":"old","x-review-tenant":" operator ","User-Agent":"review-agent"}'}
     bad = args.copy()
@@ -167,7 +169,8 @@ with tempfile.TemporaryDirectory(prefix="go-router-generic-") as tmp:
         assert call("/healthz")[0] == 200
         assert call("/v1/models", headers={"Origin": "https://unrelated.invalid"})[0] == 403
         assert [m["id"] for m in json.loads(call("/v1/models")[2])["data"]] == [
-            "custom/cancel", "custom/interrupt", "custom/json-only", "custom/limited", "custom/normalized", "custom/redirect", "custom/schema", "custom/success", "custom/tool-repair", "volceapi/kimi-k3"]
+            "custom/cancel", "custom/interrupt", "custom/json-only", "custom/limited", "custom/normalized", "custom/redirect", "custom/schema", "custom/success", "custom/tool-repair", "volceapi/kimi-k3",
+            "xai/grok-fixture", "xiaomi-tokenplan/mimo-v2.6-pro"]
         chat = "/v1/chat/completions"
         # Pinned 9router ordinary OpenAI client/non-force-stream generic provider.
         # Values are expectations, independently of the upstream fixture.

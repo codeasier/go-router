@@ -174,3 +174,98 @@ func TestVolceAndGenericShareCatalogWithoutSharingCredentials(t *testing.T) {
 		t.Fatal("dispatch count", calls)
 	}
 }
+
+func TestXAIAndXiaomiDispatchUseTheirOwnEndpointAndKey(t *testing.T) {
+	xiaomi, err := Xiaomi([]string{"mimo-v2.6-pro"}, "cn", "xiaomi-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	h, err := connectionRoutes(journalFunc(func(in attemptlog.Intent) error { return nil }),
+		roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			calls++
+			switch calls {
+			case 1:
+				if r.URL.String() != openaichat.XAIChatBaseURL+"/chat/completions" || r.Header.Get("Authorization") != "Bearer xai-key" {
+					t.Fatal("wrong xAI connection")
+				}
+			case 2:
+				if r.URL.String() != openaichat.XiaomiTokenPlanChatBaseURL("cn")+"/chat/completions" || r.Header.Get("Authorization") != "Bearer xiaomi-key" {
+					t.Fatal("wrong Xiaomi connection")
+				}
+			default:
+				t.Fatal("unexpected outbound")
+			}
+			return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}},
+				Body: io.NopCloser(strings.NewReader(`{"object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"y"}}]}`))}, nil
+		}), time.Second, XAI([]string{"grok-fixture"}, "xai-key"), xiaomi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []string{"xai/grok-fixture", "xiaomi-tokenplan/mimo-v2.6-pro"} {
+		req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"`+m+`","stream":false}`))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	if calls != 2 {
+		t.Fatal(calls)
+	}
+	bad, err := Xiaomi([]string{"mimo-v2.6-pro", "audio"}, "cn", "xiaomi-key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = NewConnections(journalFunc(func(attemptlog.Intent) error { return nil }), bad); err == nil {
+		t.Fatal("listed non-Chat model")
+	}
+	if _, err = Xiaomi([]string{"mimo-v2.6-pro"}, "wrong", "xiaomi-key"); err == nil {
+		t.Fatal("accepted ambiguous region")
+	}
+}
+
+// Both native connections use the same journal-first, one-attempt boundary
+// even when upstream throttles, redirects, or the client deliberately cancels.
+func TestNativeWaveOneAttempt(t *testing.T) {
+	x, err := Xiaomi([]string{"mimo-v2.6-pro"}, "sgp", "xiaomi-fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []Connection{XAI([]string{"grok-4.7"}, "xai-fixture"), x} {
+		for _, mode := range []string{"cancel", "rate", "redirect"} {
+			t.Run(c.id+"/"+mode, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				calls, intents := 0, 0
+				handler, err := connectionRoutes(journalFunc(func(in attemptlog.Intent) error { intents++; return nil }), roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					calls++
+					if intents != 1 || r.GetBody != nil {
+						t.Fatal("missing committed intent or replayable outbound")
+					}
+					if mode == "cancel" {
+						cancel()
+						<-r.Context().Done()
+						return nil, r.Context().Err()
+					}
+					status := 429
+					if mode == "redirect" {
+						status = 307
+					}
+					return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}, "Location": {"https://redirect.invalid/"}}, Body: io.NopCloser(strings.NewReader("provider-detail"))}, nil
+				}), time.Second, c)
+				if err != nil {
+					t.Fatal(err)
+				}
+				req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"`+c.id+"/"+c.models[0]+`","stream":false}`)).WithContext(ctx)
+				req.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, req)
+				if calls != 1 || intents != 1 || strings.Contains(w.Body.String(), "provider-detail") || strings.Contains(w.Body.String(), "redirect.invalid") || (mode == "rate" && w.Code != 429) || (mode == "redirect" && w.Code != 502) {
+					t.Fatalf("calls=%d intents=%d status=%d", calls, intents, w.Code)
+				}
+			})
+		}
+	}
+}
