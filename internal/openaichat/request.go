@@ -105,10 +105,12 @@ func (p *Prepared) GoString() string { return p.String() }
 // ParsedRequest holds validated structural data; no model mapping or wire
 // negotiation has happened yet. Its contents are not suitable for logging.
 type ParsedRequest struct {
-	fields        map[string]json.RawMessage
-	stream        *bool
-	model         string
-	normalization genericChatNormalization
+	// Nonempty only on the crossed xAI Responses path; used to reject unsolicited calls.
+	xaiResponseFunction string
+	fields              map[string]json.RawMessage
+	stream              *bool
+	model               string
+	normalization       genericChatNormalization
 }
 
 func (p *ParsedRequest) String() string   { return "OpenAI-compatible parsed request (redacted)" }

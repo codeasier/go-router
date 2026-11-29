@@ -1,5 +1,5 @@
 // Fixed 9router 39a793a: openai-responses -> openai -> DefaultExecutor("xai").
-// Scope is single-choice text. Nothing here selects an endpoint or credential.
+// Scope is single-choice text and ordinary function calls. Nothing here selects an endpoint or credential.
 package openaichat
 
 import (
@@ -56,9 +56,34 @@ func inputItems(input json.RawMessage) ([]responseObject, bool) {
 		return inputItems(json.RawMessage(`"..."`))
 	}
 	result := make([]responseObject, 0, len(items))
+	seen := map[string]bool{}
+	pending := ""
 	for _, item := range items {
 		m, ok := requestFields(item)
-		if !ok || !only(m, "type", "role", "content") {
+		if !ok {
+			return nil, false
+		}
+		id, _ := textValue(m["call_id"])
+		if pending != "" {
+			output, ok := textValue(m["output"])
+			if !only(m, "type", "call_id", "output") || !literal(m["type"], "function_call_output") || id != pending || !ok {
+				return nil, false
+			}
+			result = append(result, responseObject{"role": "tool", "tool_call_id": id, "content": output})
+			pending = ""
+			continue
+		}
+		if literal(m["type"], "function_call") {
+			call, ok := responseHistoryCall(m, id)
+			if !ok || seen[id] {
+				return nil, false
+			}
+			seen[id] = true
+			pending = id
+			result = append(result, call)
+			continue
+		}
+		if !only(m, "type", "role", "content") {
 			return nil, false
 		}
 		if v := m["type"]; v != nil {
@@ -92,7 +117,7 @@ func inputItems(input json.RawMessage) ([]responseObject, bool) {
 		}
 		result = append(result, responseObject{"role": role, "content": content})
 	}
-	return result, true
+	return result, pending == ""
 }
 
 // ParseXAIResponses accepts only the implemented request subset. In particular a
@@ -102,7 +127,7 @@ func ParseXAIResponses(source []byte) (*ParsedRequest, error) {
 		return nil, ErrRequest
 	}
 	f, ok := requestFields(source)
-	if !ok || !only(f, "model", "input", "instructions", "stream", "store", "max_output_tokens") {
+	if !ok || !only(f, "model", "input", "instructions", "stream", "store", "max_output_tokens", "tools", "tool_choice") {
 		return nil, ErrRequest
 	}
 	model, ok := textValue(f["model"])
@@ -126,6 +151,10 @@ func ParseXAIResponses(source []byte) (*ParsedRequest, error) {
 		}
 	}
 	out := responseObject{"model": model, "messages": messages}
+	declared, ok := responseFunctionTools(f, out)
+	if !ok {
+		return nil, ErrRequest
+	}
 	if stream := f["stream"]; stream != nil {
 		out["stream"] = stream
 	}
@@ -140,10 +169,18 @@ func ParseXAIResponses(source []byte) (*ParsedRequest, error) {
 	if err != nil {
 		return nil, ErrRequest
 	}
-	return ParseClientRequest(data)
+	p, err := ParseClientRequest(data)
+	if err != nil {
+		return nil, err
+	}
+	p.xaiResponseFunction = declared
+	return p, nil
 }
 
-type XAIResponsesRequest struct{ *Prepared }
+type XAIResponsesRequest struct {
+	*Prepared
+	declared string
+}
 
 // Unlike native Chat, the crossed-format result must project the original provider
 // bytes, not the compatibility-buffered Chat response (double counting usage).
@@ -155,18 +192,18 @@ func PrepareXAIResponses(model string, p *ParsedRequest, accept []string) (*XAIR
 	if err != nil {
 		return nil, err
 	}
-	return &XAIResponsesRequest{q}, nil
+	return &XAIResponsesRequest{q, p.xaiResponseFunction}, nil
 }
 
 func (p *XAIResponsesRequest) DecodeMedia(ctx context.Context, resp *http.Response, emit func(string, []byte) error) (Observation, error) {
 	now := time.Now()
-	s := textStream{created: now.Unix(), fallbackID: now.UnixMilli(), budget: maxResponse}
+	s := textStream{created: now.Unix(), fallbackID: now.UnixMilli(), budget: maxResponse, declared: p.declared}
 	return p.Prepared.DecodeMedia(ctx, resp, func(media string, raw []byte) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if media == "application/json" {
-			b, err := responseJSON(raw, s.created)
+			b, err := responseJSON(raw, s.created, p.declared)
 			if err != nil {
 				return err
 			}
@@ -262,22 +299,11 @@ func responseUsage(raw json.RawMessage) (responseObject, error) {
 	return r, nil
 }
 
-// Known empty optional members do not turn an ordinary text reply into a
-// tool/refusal reply. Never discard nonempty content for an unsupported type.
-func plainTextExtras(f responseFields) bool {
-	if v := f["tool_calls"]; v != nil && string(v) != "null" {
-		var calls []json.RawMessage
-		if json.Unmarshal(v, &calls) != nil || len(calls) != 0 {
-			return false
-		}
-	}
-	if v := f["refusal"]; v != nil && string(v) != "null" && string(v) != `""` {
-		return false
-	}
-	return true
+func noRefusal(f responseFields) bool {
+	v := f["refusal"]
+	return v == nil || string(v) == "null" || string(v) == `""`
 }
-
-func responseJSON(raw []byte, now int64) ([]byte, error) {
+func responseJSON(raw []byte, now int64, declared string) ([]byte, error) {
 	f, cs, err := envelope(raw, "chat.completion")
 	if err != nil || len(cs) != 1 {
 		return nil, ErrInvalidResponse
@@ -287,7 +313,7 @@ func responseJSON(raw []byte, now int64) ([]byte, error) {
 		return nil, ErrInvalidResponse
 	}
 	m, ok := requestFields(c["message"])
-	if !ok || !only(m, "role", "content", "reasoning", "reasoning_content", "refusal", "tool_calls") || !plainTextExtras(m) {
+	if !ok || !only(m, "role", "content", "reasoning", "reasoning_content", "refusal", "tool_calls") || !noRefusal(m) {
 		return nil, ErrInvalidResponse
 	}
 	role, _ := textValue(m["role"])
@@ -295,14 +321,18 @@ func responseJSON(raw []byte, now int64) ([]byte, error) {
 		return nil, ErrInvalidResponse
 	}
 	finish, _ := textValue(c["finish_reason"])
-	if finish != "stop" && finish != "length" && finish != "content_filter" {
+	call, ok := singleResponseCall(m["tool_calls"])
+	if !ok || (finish == "tool_calls") != (call != nil) {
 		return nil, ErrInvalidResponse
 	}
-	if finish == "stop" {
+	if finish != "tool_calls" && finish != "stop" && finish != "length" && finish != "content_filter" {
+		return nil, ErrInvalidResponse
+	}
+	if finish == "stop" || finish == "tool_calls" {
 		finish = "completed"
 	}
 	text, ok := textValue(m["content"])
-	if !ok && string(m["content"]) != "null" {
+	if !ok && string(m["content"]) != "null" && !(call != nil && m["content"] == nil) {
 		return nil, ErrInvalidResponse
 	}
 	output := make([]responseObject, 0, 2)
@@ -323,6 +353,13 @@ func responseJSON(raw []byte, now int64) ([]byte, error) {
 	}
 	if text != "" {
 		output = append(output, responseObject{"type": "message", "role": "assistant", "content": []responseObject{{"type": "output_text", "text": text, "annotations": []any{}}}})
+	}
+	if call != nil {
+		item, ok := jsonFunction(call, declared)
+		if !ok {
+			return nil, ErrInvalidResponse
+		}
+		output = append(output, item)
 	}
 	id, _ := textValue(f["id"])
 	model, _ := textValue(f["model"])

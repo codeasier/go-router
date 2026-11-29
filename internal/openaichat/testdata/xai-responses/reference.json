@@ -206,6 +206,434 @@
           }
         ]
       }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": "weather?",
+        "tools": [
+          {
+            "type": "function",
+            "name": "weather",
+            "description": "Local fixture",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "tool_choice": "auto",
+        "stream": false
+      },
+      "accept": "application/json",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "*/*",
+      "body": {
+        "model": "grok-4.7",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "weather",
+              "description": "Local fixture",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string",
+                    "description": "Name"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        ],
+        "tool_choice": "auto",
+        "stream": false,
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "weather?"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": "weather?",
+        "tools": [
+          {
+            "type": "function",
+            "name": "weather",
+            "description": "Local fixture",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "tool_choice": "required",
+        "stream": true
+      },
+      "accept": "text/event-stream",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "text/event-stream",
+      "body": {
+        "model": "grok-4.7",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "weather",
+              "description": "Local fixture",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string",
+                    "description": "Name"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        ],
+        "tool_choice": "required",
+        "stream": true,
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "weather?"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": [
+          {
+            "role": "user",
+            "content": "weather?"
+          },
+          {
+            "type": "function_call",
+            "id": "fc_call_a",
+            "call_id": "call_a",
+            "name": "weather",
+            "arguments": "{\"city\":\"杭州\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_a",
+            "output": "sun"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "name": "weather",
+            "description": "Local fixture",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "tool_choice": "none",
+        "stream": false
+      },
+      "accept": "application/json",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "*/*",
+      "body": {
+        "model": "grok-4.7",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "weather",
+              "description": "Local fixture",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string",
+                    "description": "Name"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              },
+              "strict": true
+            }
+          }
+        ],
+        "tool_choice": "none",
+        "stream": false,
+        "messages": [
+          {
+            "role": "user",
+            "content": "weather?"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_a",
+                "type": "function",
+                "function": {
+                  "name": "weather",
+                  "arguments": "{\"city\":\"杭州\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_a",
+            "content": "sun"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": [
+          {
+            "type": "function_call",
+            "id": "fc_call_a",
+            "call_id": "call_a",
+            "name": "weather",
+            "arguments": "{\"city\":\"杭州\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_a",
+            "output": "sun"
+          },
+          {
+            "role": "user",
+            "content": "again?"
+          },
+          {
+            "type": "function_call",
+            "id": "fc_call_b",
+            "call_id": "call_b",
+            "name": "weather",
+            "arguments": "{\"city\":\"杭州\"}"
+          },
+          {
+            "type": "function_call_output",
+            "call_id": "call_b",
+            "output": ""
+          }
+        ],
+        "stream": false
+      },
+      "accept": "application/json",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "*/*",
+      "body": {
+        "model": "grok-4.7",
+        "stream": false,
+        "messages": [
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_a",
+                "type": "function",
+                "function": {
+                  "name": "weather",
+                  "arguments": "{\"city\":\"杭州\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_a",
+            "content": "sun"
+          },
+          {
+            "role": "user",
+            "content": "again?"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_b",
+                "type": "function",
+                "function": {
+                  "name": "weather",
+                  "arguments": "{\"city\":\"杭州\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_b",
+            "content": ""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": "ping",
+        "tools": [
+          {
+            "type": "function",
+            "name": "ping"
+          }
+        ],
+        "stream": false
+      },
+      "accept": "application/json",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "*/*",
+      "body": {
+        "model": "grok-4.7",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "ping",
+              "description": "",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        ],
+        "stream": false,
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "ping"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": "ping",
+        "tools": [
+          {
+            "type": "function",
+            "name": "ping",
+            "parameters": {
+              "type": "object"
+            }
+          }
+        ],
+        "stream": false
+      },
+      "accept": "application/json",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "*/*",
+      "body": {
+        "model": "grok-4.7",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "ping",
+              "description": "",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        ],
+        "stream": false,
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "ping"
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "json": [
@@ -345,6 +773,129 @@
           "output_tokens": 0
         }
       }
+    },
+    {
+      "input": {
+        "id": "chatcmpl-fixture",
+        "created": 1700000000,
+        "object": "chat.completion",
+        "model": "grok-4.7",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_a",
+                  "type": "function",
+                  "function": {
+                    "name": "weather",
+                    "arguments": "{\"city\":\"杭州\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 5,
+          "completion_tokens": 3,
+          "total_tokens": 8
+        }
+      },
+      "output": {
+        "id": "resp_fixture",
+        "object": "response",
+        "created_at": 1700000000,
+        "model": "grok-4.7",
+        "status": "completed",
+        "background": false,
+        "error": null,
+        "output": [
+          {
+            "type": "function_call",
+            "id": "fc_call_a",
+            "call_id": "call_a",
+            "name": "weather",
+            "arguments": "{\"city\":\"杭州\"}"
+          }
+        ],
+        "usage": {
+          "input_tokens": 2005,
+          "output_tokens": 3
+        }
+      },
+      "declared": [
+        "weather"
+      ]
+    },
+    {
+      "input": {
+        "id": "chatcmpl-fixture",
+        "created": 1700000000,
+        "object": "chat.completion",
+        "model": "grok-4.7",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "Looking up",
+              "tool_calls": [
+                {
+                  "id": "call_a",
+                  "type": "function",
+                  "function": {
+                    "name": "weather",
+                    "arguments": "{\"city\":\"杭州\"}"
+                  }
+                }
+              ]
+            },
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": null
+      },
+      "output": {
+        "id": "resp_fixture",
+        "object": "response",
+        "created_at": 1700000000,
+        "model": "grok-4.7",
+        "status": "completed",
+        "background": false,
+        "error": null,
+        "output": [
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Looking up",
+                "annotations": []
+              }
+            ]
+          },
+          {
+            "type": "function_call",
+            "id": "fc_call_a",
+            "call_id": "call_a",
+            "name": "weather",
+            "arguments": "{\"city\":\"杭州\"}"
+          }
+        ],
+        "usage": {
+          "input_tokens": 2000,
+          "output_tokens": 0
+        }
+      },
+      "declared": [
+        "weather"
+      ]
     }
   ],
   "streams": [
@@ -811,6 +1362,920 @@
             "sequence_number": 10
           }
         }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "call_a",
+                    "type": "function",
+                    "function": {
+                      "name": "weather",
+                      "arguments": "{\"city\":\"杭州\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {},
+              "finish_reason": "tool_calls"
+            }
+          ]
+        },
+        {
+          "object": "chat.completion.chunk",
+          "choices": [],
+          "usage": {
+            "prompt_tokens": 5,
+            "completion_tokens": 3,
+            "total_tokens": 8
+          }
+        }
+      ],
+      "events": [
+        {
+          "event": "response.created",
+          "data": {
+            "type": "response.created",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "in_progress",
+              "background": false,
+              "error": null,
+              "output": []
+            },
+            "sequence_number": 1
+          }
+        },
+        {
+          "event": "response.in_progress",
+          "data": {
+            "type": "response.in_progress",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "in_progress"
+            },
+            "sequence_number": 2
+          }
+        },
+        {
+          "event": "response.output_item.added",
+          "data": {
+            "type": "response.output_item.added",
+            "output_index": 0,
+            "item": {
+              "id": "fc_call_a",
+              "type": "function_call",
+              "arguments": "",
+              "call_id": "call_a",
+              "name": "weather"
+            },
+            "sequence_number": 3
+          }
+        },
+        {
+          "event": "response.function_call_arguments.delta",
+          "data": {
+            "type": "response.function_call_arguments.delta",
+            "item_id": "fc_call_a",
+            "output_index": 0,
+            "delta": "{\"city\":\"杭州\"}",
+            "sequence_number": 4
+          }
+        },
+        {
+          "event": "response.function_call_arguments.done",
+          "data": {
+            "type": "response.function_call_arguments.done",
+            "item_id": "fc_call_a",
+            "output_index": 0,
+            "arguments": "{\"city\":\"杭州\"}",
+            "sequence_number": 5
+          }
+        },
+        {
+          "event": "response.output_item.done",
+          "data": {
+            "type": "response.output_item.done",
+            "output_index": 0,
+            "item": {
+              "id": "fc_call_a",
+              "type": "function_call",
+              "arguments": "{\"city\":\"杭州\"}",
+              "call_id": "call_a",
+              "name": "weather"
+            },
+            "sequence_number": 6
+          }
+        },
+        {
+          "event": "response.completed",
+          "data": {
+            "type": "response.completed",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "completed",
+              "background": false,
+              "error": null,
+              "output": [
+                {
+                  "id": "fc_call_a",
+                  "type": "function_call",
+                  "arguments": "{\"city\":\"杭州\"}",
+                  "call_id": "call_a",
+                  "name": "weather"
+                }
+              ],
+              "usage": {
+                "input_tokens": 5,
+                "output_tokens": 3,
+                "total_tokens": 8
+              }
+            },
+            "sequence_number": 7
+          }
+        }
+      ],
+      "declared": [
+        "weather"
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "call_a",
+                    "type": "function",
+                    "function": {
+                      "arguments": ""
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "name": "weather",
+                      "arguments": "{\"city\":"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "\"杭州\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "event": "response.created",
+          "data": {
+            "type": "response.created",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "in_progress",
+              "background": false,
+              "error": null,
+              "output": []
+            },
+            "sequence_number": 1
+          }
+        },
+        {
+          "event": "response.in_progress",
+          "data": {
+            "type": "response.in_progress",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "in_progress"
+            },
+            "sequence_number": 2
+          }
+        },
+        {
+          "event": "response.output_item.added",
+          "data": {
+            "type": "response.output_item.added",
+            "output_index": 0,
+            "item": {
+              "id": "fc_call_a",
+              "type": "function_call",
+              "arguments": "",
+              "call_id": "call_a",
+              "name": "weather"
+            },
+            "sequence_number": 3
+          }
+        },
+        {
+          "event": "response.function_call_arguments.delta",
+          "data": {
+            "type": "response.function_call_arguments.delta",
+            "item_id": "fc_call_a",
+            "output_index": 0,
+            "delta": "{\"city\":",
+            "sequence_number": 4
+          }
+        },
+        {
+          "event": "response.function_call_arguments.delta",
+          "data": {
+            "type": "response.function_call_arguments.delta",
+            "item_id": "fc_call_a",
+            "output_index": 0,
+            "delta": "\"杭州\"}",
+            "sequence_number": 5
+          }
+        },
+        {
+          "event": "response.function_call_arguments.done",
+          "data": {
+            "type": "response.function_call_arguments.done",
+            "item_id": "fc_call_a",
+            "output_index": 0,
+            "arguments": "{\"city\":\"杭州\"}",
+            "sequence_number": 6
+          }
+        },
+        {
+          "event": "response.output_item.done",
+          "data": {
+            "type": "response.output_item.done",
+            "output_index": 0,
+            "item": {
+              "id": "fc_call_a",
+              "type": "function_call",
+              "arguments": "{\"city\":\"杭州\"}",
+              "call_id": "call_a",
+              "name": "weather"
+            },
+            "sequence_number": 7
+          }
+        },
+        {
+          "event": "response.completed",
+          "data": {
+            "type": "response.completed",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "completed",
+              "background": false,
+              "error": null,
+              "output": [
+                {
+                  "id": "fc_call_a",
+                  "type": "function_call",
+                  "arguments": "{\"city\":\"杭州\"}",
+                  "call_id": "call_a",
+                  "name": "weather"
+                }
+              ]
+            },
+            "sequence_number": 8
+          }
+        }
+      ],
+      "declared": [
+        "weather"
+      ]
+    },
+    {
+      "name": "null-id",
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "call_a",
+                    "type": "function",
+                    "function": {
+                      "arguments": ""
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "name": "weather",
+                      "arguments": "{\"city\":"
+                    },
+                    "id": null
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "\"杭州\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ]
+        }
+      ],
+      "events_from": 3,
+      "declared": [
+        "weather"
+      ]
+    },
+    {
+      "name": "null-type",
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "call_a",
+                    "type": "function",
+                    "function": {
+                      "arguments": ""
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "name": "weather",
+                      "arguments": "{\"city\":"
+                    },
+                    "type": null
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "\"杭州\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ]
+        }
+      ],
+      "events_from": 3,
+      "declared": [
+        "weather"
+      ]
+    },
+    {
+      "name": "null-name",
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "call_a",
+                    "type": "function",
+                    "function": {
+                      "arguments": ""
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "name": "weather",
+                      "arguments": "{\"city\":"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "\"杭州\"}",
+                      "name": null
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ]
+        }
+      ],
+      "events_from": 3,
+      "declared": [
+        "weather"
+      ]
+    },
+    {
+      "name": "null-function",
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "call_a",
+                    "type": "function",
+                    "function": null
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "name": "weather",
+                      "arguments": "{\"city\":"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "\"杭州\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ]
+        }
+      ],
+      "events_from": 3,
+      "declared": [
+        "weather"
+      ]
+    },
+    {
+      "name": "null-arguments",
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "call_a",
+                    "type": "function",
+                    "function": {
+                      "arguments": null
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "name": "weather",
+                      "arguments": "{\"city\":"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "\"杭州\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ]
+        }
+      ],
+      "events_from": 3,
+      "declared": [
+        "weather"
+      ]
+    },
+    {
+      "name": "null-role",
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "call_a",
+                    "type": "function",
+                    "function": {
+                      "arguments": ""
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "name": "weather",
+                      "arguments": "{\"city\":"
+                    }
+                  }
+                ],
+                "role": null
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "\"杭州\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ]
+        }
+      ],
+      "events_from": 3,
+      "declared": [
+        "weather"
       ]
     }
   ]

@@ -1,4 +1,4 @@
-# Single-instance xAI API-key Responses (text pilot)
+# Single-instance xAI API-key Responses (text and ordinary function-call pilot)
 
 The optional `-xai-responses` flag adds **POST /v1/responses** to the same
 local gateway and xAI static-key connection that already serve Chat. This
@@ -31,17 +31,36 @@ the Responses route is absent even if xAI Chat is enabled.
 * Input: a nonempty string or an array of text messages (user, assistant,
   system or developer); includes text blocks, optional string instructions,
   positive 32-bit `max_output_tokens`, and optional `store:false`. Unknown
-  options, tools, images/audio, stored turns and thinking-suffix routing are
+  options, hosted/custom tools, images/audio, stored turns and thinking-suffix routing are
   not supported; do not silently convert those into a text-only success.
 * Output: one Chat choice converted to a Responses message. JSON additionally
   maps a text reasoning summary, and follows the reference's client-facing
   input-token buffer; **not** billed or observed usage. SSE supports text
   deltas, item/content boundaries, an optional real usage trailer and the
-  completed snapshot. Streaming reasoning, tool calls, media and resumability
+  completed snapshot. Streaming reasoning, media and resumability
   are not implemented. A truncated stream can contain delivered deltas but
   **never** a successful terminal; require both a finish chunk and a complete
   upstream `[DONE]` frame. This is intentionally stricter than the reference's
   timeout/EOF fallback. Do not treat it as complete xAI provider parity.
+* Function calls (data only): declare one flat Responses function with
+  `type:"function"`, a 1–64 character ASCII letter/digit/underscore/hyphen
+  name, and optional description, boolean strict and object parameters.
+  Parameters may have up to 64 similarly named scalar properties (string,
+  number, integer or boolean, plus optional descriptions), required names and
+  boolean additionalProperties. Unknown schema features are rejected.
+  Omit `tool_choice` or use `auto`, `required` or `none`; named choices,
+  parallel calls, custom and hosted tools are not implemented. The router
+  submits declarations and returns the model's proposed call; it **does not
+  execute a function or submit its result**.
+* The client may send a `function_call` immediately followed by the matching
+  `function_call_output` as history (explicit unique call ID; optional matching
+  `fc_<call_id>` item ID; object JSON argument string; string result). The
+  forwarded Chat pair preserves the ID and argument/result strings. JSON replies
+  may include text and one matching call. SSE supports one call at index 0,
+  optionally split ID/name and argument fragments, ordinary function events,
+  and the final snapshot. Mixed text/call SSE, unsolicited/changed identity,
+  early arguments and arguments over 64 KiB are refused. A partial stream may
+  already have delivered deltas, but no successful terminal.
 * Bounds: 256 KiB input, up to 256 text messages / 256 parts per message, 1 MiB
   source/output, 64 KiB incoming SSE frame, 256 KiB accumulated output text.
   The existing loopback Host/Origin checks, concurrency limit, journal, timeout

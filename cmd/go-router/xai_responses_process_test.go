@@ -107,6 +107,8 @@ func TestXAIResponsesStockExecutable(t *testing.T) {
 				{"GET", "", "", "", 405},
 				{"POST", `{"model":"xai/not-listed","input":"X"}`, "", "", 404},
 				{"POST", `{"model":"xai/grok-4.7","input":"X","tools":[]}`, "", "", 400},
+				{"POST", `{"model":"xai/grok-4.7","input":[{"type":"function_call_output","call_id":"missing","output":"fixture"}]}`, "", "", 400},
+				{"POST", `{"model":"xai/not-listed","input":"X","tools":[{"type":"function","name":"weather"}],"tool_choice":"required"}`, "", "", 404},
 				{"POST", `{"model":"xai/grok-4.7","input":"X"}`, "http://untrusted.invalid", "", 403},
 				{"POST", `{"model":"xai/grok-4.7","input":"X"}`, "", "foreign.invalid", 403},
 			} {

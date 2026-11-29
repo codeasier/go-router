@@ -32,7 +32,7 @@ func run() int {
 	genericJournal := flag.String("generic-chat-journal", "", "existing private dispatch journal for the Chat pilot")
 	volceModels := flag.String("volce-chat-models", "", "enable VolceAPI native Chat with these comma-separated upstream models")
 	xaiModels := flag.String("xai-chat-models", "", "enable xAI API-key native Chat with these comma-separated models")
-	xaiResponses := flag.Bool("xai-responses", false, "enable the text-only Responses translator for configured xAI API-key Chat models")
+	xaiResponses := flag.Bool("xai-responses", false, "enable the text and ordinary function-call Responses translator for configured xAI API-key Chat models")
 	xiaomiModels := flag.String("xiaomi-chat-models", "", "enable Xiaomi Token Plan native Chat with these comma-separated models")
 	xiaomiRegion := flag.String("xiaomi-chat-region", "", "Xiaomi Token Plan region: sgp (default), cn or ams")
 	openCodeModels := flag.String("opencode-go-chat-models", "", "enable OpenCode Go API-key native Chat with these comma-separated models")
