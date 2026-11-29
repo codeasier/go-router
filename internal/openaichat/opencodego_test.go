@@ -41,7 +41,7 @@ func TestOpenCodeGoGoldenWires(t *testing.T) {
 			if tc.sse {
 				h.Set("Accept", "text/event-stream")
 			}
-			if !reflect.DeepEqual(r.Header, h) || p.Streaming() != tc.sse ||
+			if !reflect.DeepEqual(r.Header, h) || p.stream != tc.sse ||
 				r.URL.String() != "https://opencode.ai/inference/go/openai/v1/chat/completions" || r.Method != "POST" || r.GetBody != nil {
 				t.Fatal("wrong request envelope")
 			}
@@ -81,7 +81,7 @@ func TestOpenCodeGoRoutingAndSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, err := p.NewRequest(context.Background(), "fixture")
-	if err != nil || p.Streaming() || r.Header.Get("X-Opencode-Session") != "test-native-id" {
+	if err != nil || p.stream || r.Header.Get("X-Opencode-Session") != "test-native-id" {
 		t.Fatal("native session/tool priority")
 	}
 	for _, v := range []any{native, p} {
@@ -101,7 +101,7 @@ func TestOpenCodeGoMessageScopes(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got struct{ Messages []map[string]json.RawMessage }
-	if json.Unmarshal(p.body, &got) != nil || len(got.Messages) != 3 || p.Streaming() ||
+	if json.Unmarshal(p.body, &got) != nil || len(got.Messages) != 3 || p.stream ||
 		got.Messages[0]["reasoning_content"] != nil || string(got.Messages[1]["reasoning_content"]) != `"keep"` || got.Messages[2]["reasoning_content"] != nil {
 		t.Fatal("incorrect Kimi replayed-message scope")
 	}

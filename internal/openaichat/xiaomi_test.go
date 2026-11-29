@@ -45,12 +45,14 @@ func TestXiaomiTokenPlanChatReference(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer r.Body.Close()
-			if p.Streaming() != tc.stream || r.Method != http.MethodPost || r.URL.String() != "https://token-plan-"+tc.hostRegion+".xiaomimimo.com/v1/chat/completions" || r.GetBody != nil {
+			if p.stream != tc.stream || r.Method != http.MethodPost || r.URL.String() != "https://token-plan-"+tc.hostRegion+".xiaomimimo.com/v1/chat/completions" || r.GetBody != nil {
 				t.Fatal("region, method, replay, or stream mismatch")
 			}
 			expectedHeaders := http.Header{"Content-Type": {"application/json"}, "Authorization": {"Bearer fixture-key"}}
 			if tc.stream {
 				expectedHeaders.Set("Accept", "text/event-stream")
+			} else {
+				expectedHeaders.Set("Accept", "*/*")
 			}
 			if !reflect.DeepEqual(r.Header, expectedHeaders) {
 				t.Fatalf("headers %v", r.Header)

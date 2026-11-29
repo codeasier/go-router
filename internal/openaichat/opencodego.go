@@ -82,15 +82,13 @@ func PrepareOpenCodeGoChat(model string, source []byte, accept string, session O
 	if err != nil {
 		return nil, err
 	}
-	a := Adapter{endpoint: OpenCodeGoChatBaseURL + "/chat/completions"}
-	p, err := a.Prepare(model, source)
+	input, err := parseRequest(source)
 	if err != nil {
 		return nil, err
 	}
-	fields, ok := requestFields(p.body)
-	if !ok {
-		return nil, ErrRequest
-	}
+	fields := input.fields
+	fields["model"], _ = json.Marshal(model)
+	p := &Prepared{endpoint: OpenCodeGoChatBaseURL + "/chat/completions", stream: input.stream != nil && *input.stream}
 	// Pinned OpenCodeGoExecutor delegates super.transformRequest(model, body)
 	// without passing stream. Only an explicit body stream:true keeps options.
 	if !p.stream {
@@ -153,7 +151,7 @@ func (v *OpenCodeGoChatRequest) NewRequest(ctx context.Context, key string) (*ht
 		return nil, err
 	}
 	r.Header.Set("X-Opencode-Session", v.session)
-	if !v.Streaming() {
+	if !v.stream {
 		r.Header.Del("Accept")
 	}
 	return r, nil

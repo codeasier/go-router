@@ -38,12 +38,14 @@ func TestXAIChatAPIKeyWire(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer r.Body.Close()
-			if p.Streaming() != tc.stream || r.Context() != ctx || r.Method != http.MethodPost || r.URL.String() != "https://api.x.ai/v1/chat/completions" || r.GetBody != nil {
+			if p.stream != tc.stream || r.Context() != ctx || r.Method != http.MethodPost || r.URL.String() != "https://api.x.ai/v1/chat/completions" || r.GetBody != nil {
 				t.Fatal("wrong streaming mode, context, method, destination or replay contract")
 			}
 			headers := http.Header{"Content-Type": {"application/json"}, "Authorization": {"Bearer fixture-key"}}
 			if tc.stream {
 				headers.Set("Accept", "text/event-stream")
+			} else {
+				headers.Set("Accept", "*/*")
 			}
 			if !reflect.DeepEqual(headers, r.Header) {
 				t.Fatal("headers differ from native fixture")

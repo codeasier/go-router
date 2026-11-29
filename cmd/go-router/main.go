@@ -27,7 +27,7 @@ func main() {
 	genericProvider := flag.String("generic-chat-provider", "", "generic provider namespace")
 	genericModels := flag.String("generic-chat-models", "", "comma-separated upstream model IDs")
 	genericJournal := flag.String("generic-chat-journal", "", "existing private dispatch journal for the Chat pilot")
-	volceModels := flag.String("volce-chat-models", "", "also enable VolceAPI native Chat with these comma-separated upstream models")
+	volceModels := flag.String("volce-chat-models", "", "enable VolceAPI native Chat with these comma-separated upstream models")
 	xaiModels := flag.String("xai-chat-models", "", "enable xAI API-key native Chat with these comma-separated models")
 	xiaomiModels := flag.String("xiaomi-chat-models", "", "enable Xiaomi Token Plan native Chat with these comma-separated models")
 	xiaomiRegion := flag.String("xiaomi-chat-region", "", "Xiaomi Token Plan region: sgp (default), cn or ams")
@@ -67,12 +67,22 @@ func main() {
 		config = newLocalConfiguration(*configPath, key)
 	}
 	inference := server.New(*addr)
-	if *genericBase != "" || *genericProvider != "" || *genericModels != "" || *genericJournal != "" || *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *xiaomiRegion != "" {
+	genericEnabled := *genericBase != "" || *genericProvider != "" || *genericModels != ""
+	headers, headersConfigured := os.LookupEnv("GO_ROUTER_GENERIC_CHAT_HEADERS_JSON")
+	if headersConfigured && !genericEnabled {
+		logger.Error("generic Chat outbound headers require the generic Chat pilot")
+		os.Exit(1)
+	}
+	if genericEnabled || *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *xiaomiRegion != "" || *genericJournal != "" {
+		var headersJSON *string
+		if headersConfigured {
+			headersJSON = &headers
+		}
 		if *syntheticDir != "" || *configPath != "" || *adminAddr != "" || *nodeID != "" {
 			logger.Error("provider Chat cannot be combined with synthetic, node configuration or management modes")
 			os.Exit(1)
 		}
-		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal)
+		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON)
 		if err != nil {
 			logger.Error("invalid provider Chat configuration", "err", err)
 			os.Exit(1)
