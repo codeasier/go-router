@@ -54,6 +54,7 @@ type Outbound struct {
 
 type Handler struct {
 	owner        Owner
+	catalog      *boundCatalog
 	model, scope string
 	identify     Identify
 	lookup       Lookup
@@ -146,8 +147,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 503)
 		return
 	}
-	url, body, decode, err := h.prepare(ctx, raw, cred.Owner)
-	if err != nil || len(body) > 2*maxRequest {
+	if h.catalog != nil && !h.catalog.valid(cred.Owner, time.Now()) {
+		fail(w, 503)
+		return
+	}
+	flight, err := h.prepare(ctx, raw, cred.Owner)
+	if err != nil || len(flight.body) > 2*maxRequest {
 		fail(w, 400)
 		return
 	}
@@ -158,12 +163,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var nonce [16]byte
 	rand.Read(nonce[:])
 	id := "tr_" + hex.EncodeToString(nonce[:])
-	err = h.journal.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: h.owner.Provider, ConnectionID: h.scope, Model: h.model, Operation: "chat", BodyDigest: sha256.Sum256(body)})
-	if err != nil || ctx.Err() != nil {
+	err = h.journal.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: h.owner.Provider, ConnectionID: h.scope, Model: h.model, Operation: "chat", BodyDigest: sha256.Sum256(flight.body)})
+	if err != nil || ctx.Err() != nil || (h.catalog != nil && !h.catalog.valid(cred.Owner, time.Now())) {
 		fail(w, 503)
 		return
 	}
-	response, err := h.send(ctx, Outbound{URL: url, Owner: h.owner, AttemptID: id, Body: body}, cred.Token)
+	response, err := h.send(ctx, Outbound{URL: flight.url, Owner: h.owner, AttemptID: id, Body: flight.body}, cred.Token)
 	if err != nil || response == nil || response.Body == nil {
 		if response != nil && response.Body != nil {
 			_ = response.Body.Close()
@@ -192,7 +197,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	unblock := context.AfterFunc(ctx, closeUpstream)
 	defer unblock()
-	serveEvents(ctx, w, response.Body, decode, h.model, id, stream)
+	serveEvents(ctx, w, response.Body, flight.decode, flight.responseModel, id, stream)
 }
 
 func (h *Handler) validate(raw []byte) (bool, error) {
@@ -228,48 +233,69 @@ type event struct {
 }
 type decoder func(string, []byte) (event, error)
 
-func (h *Handler) prepare(ctx context.Context, raw []byte, ac Owner) (string, []byte, decoder, error) {
+type flightPlan struct {
+	url           string
+	body          []byte
+	decode        decoder
+	responseModel string
+}
+
+func (h *Handler) prepare(ctx context.Context, raw []byte, ac Owner) (flightPlan, error) {
+	// Keep the request-facing label on the legacy path. With a catalog,
+	// mirror the pinned SOLO executor: response.model is the sent model.
+	responseModel := h.model
 	if h.owner.Provider == "trae" {
 		p, err := personal.Bind(h.owner.Provider, ac.Provider)
 		if err != nil {
-			return "", nil, nil, err
+			return flightPlan{}, err
 		}
 		url, _, err := p.Endpoints()
 		if err != nil {
-			return "", nil, nil, err
+			return flightPlan{}, err
 		}
-		target, err := p.Resolve([5]json.RawMessage{}, h.model)
+		var target personal.Target
+		if h.catalog != nil {
+			target = h.catalog.personal
+			responseModel = target.ConfigName
+		} else {
+			target, err = p.Resolve([5]json.RawMessage{}, h.model)
+		}
 		if err != nil {
-			return "", nil, nil, err
+			return flightPlan{}, err
 		}
 		body, err := p.PrepareText(target, raw)
 		decode := func(name string, b []byte) (event, error) {
 			e, err := p.DecodeEvent(name, b)
 			return event{e.Type, e.Text, e.Reasoning, e.Finish, len(e.Calls) > 0, e.Usage, e.Status}, err
 		}
-		return url, body, decode, err
+		return flightPlan{url, body, decode, responseModel}, err
 	}
-	scope := func(o Owner) enterprise.Owner {
-		return enterprise.Owner{Provider: o.Provider, ConnectionID: o.Connection, Generation: o.Generation}
-	}
-	c, err := enterprise.Bind(scope(h.owner), scope(ac))
+	c, err := enterprise.Bind(enterpriseOwner(h.owner), enterpriseOwner(ac))
 	if err != nil {
-		return "", nil, nil, err
+		return flightPlan{}, err
 	}
-	cat, err := c.Catalog(nil)
+	var cat enterprise.Catalog
+	if h.catalog != nil {
+		cat = h.catalog.enterprise
+	} else {
+		cat, err = c.Catalog(nil)
+	}
 	if err != nil {
-		return "", nil, nil, err
+		return flightPlan{}, err
 	}
 	input, err := enterpriseText(raw)
 	if err != nil {
-		return "", nil, nil, err
+		return flightPlan{}, err
 	}
-	body, err := c.Encode(ctx, cat, h.model, input)
+	body, wireModel, err := c.EncodeWithModel(ctx, cat, h.model, input)
+	if h.catalog != nil {
+		responseModel = wireModel
+	}
 	decode := func(name string, b []byte) (event, error) {
 		e, err := enterprise.DecodeEvent(name, b)
 		return event{e.Type, e.Text, e.Reasoning, e.Finish, len(e.Tools) > 0, e.Usage, e.Status}, err
 	}
-	return enterprise.ChatURL, body, decode, err
+	return flightPlan{enterprise.ChatURL, body, decode, responseModel}, err
 }
 
 // Use only the text subset, never interpret unnormalized user-supplied

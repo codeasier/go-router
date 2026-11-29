@@ -1,0 +1,292 @@
+{
+  "ttlMillis": 600000,
+  "pages": [
+    {
+      "channel": "solo_coder",
+      "rows": [
+        {
+          "id": "last",
+          "name": "-",
+          "usage": "",
+          "remote": true
+        },
+        {
+          "id": "last-alias",
+          "name": "fifth-channel",
+          "usage": "",
+          "remote": null
+        }
+      ]
+    },
+    {
+      "channel": "chat_v3",
+      "rows": [
+        {
+          "id": "fourth",
+          "name": "mixed",
+          "usage": "",
+          "remote": null
+        },
+        {
+          "id": "fifth",
+          "name": "MIXED",
+          "usage": "",
+          "remote": null
+        }
+      ]
+    },
+    {
+      "channel": "solo_agent_remote",
+      "rows": [
+        {
+          "id": "COLLISION",
+          "name": "id-priority",
+          "usage": "custom_model",
+          "remote": null
+        },
+        {
+          "id": "CASE",
+          "name": "alias-upper",
+          "usage": "",
+          "remote": null
+        }
+      ]
+    },
+    {
+      "channel": "solo_work_lite",
+      "rows": [
+        {
+          "id": "m2",
+          "name": "collision",
+          "usage": "chat_completion",
+          "remote": null
+        },
+        {
+          "id": "first",
+          "name": "later",
+          "usage": "",
+          "remote": null
+        },
+        {
+          "id": "case",
+          "name": "alias-lower",
+          "usage": "",
+          "remote": null
+        }
+      ]
+    },
+    {
+      "channel": "solo_work_remote",
+      "rows": [
+        {
+          "id": "first",
+          "name": "collision",
+          "usage": "",
+          "remote": null
+        },
+        {
+          "id": "first",
+          "name": "ignored",
+          "usage": "",
+          "remote": null
+        },
+        {
+          "id": "filter-a",
+          "name": "skip-remote",
+          "usage": "",
+          "remote": false
+        },
+        {
+          "id": "filter-b",
+          "name": "skip-usage",
+          "usage": "title_generation",
+          "remote": null
+        }
+      ]
+    }
+  ],
+  "probes": [
+    {
+      "query": "COLLISION",
+      "configName": "COLLISION",
+      "function": "solo_agent_remote",
+      "jsonModels": [
+        "COLLISION"
+      ],
+      "sseModels": [
+        "COLLISION",
+        "COLLISION",
+        "COLLISION"
+      ]
+    },
+    {
+      "query": "id-priority",
+      "configName": "COLLISION",
+      "function": "solo_agent_remote",
+      "jsonModels": [
+        "COLLISION"
+      ],
+      "sseModels": [
+        "COLLISION",
+        "COLLISION",
+        "COLLISION"
+      ]
+    },
+    {
+      "query": "case",
+      "configName": "case",
+      "function": "solo_work_lite",
+      "jsonModels": [
+        "case"
+      ],
+      "sseModels": [
+        "case",
+        "case",
+        "case"
+      ]
+    },
+    {
+      "query": "alias-upper",
+      "configName": "CASE",
+      "function": "solo_agent_remote",
+      "jsonModels": [
+        "CASE"
+      ],
+      "sseModels": [
+        "CASE",
+        "CASE",
+        "CASE"
+      ]
+    },
+    {
+      "query": "mixed",
+      "configName": "fourth",
+      "function": "chat_v3",
+      "jsonModels": [
+        "fourth"
+      ],
+      "sseModels": [
+        "fourth",
+        "fourth",
+        "fourth"
+      ]
+    },
+    {
+      "query": "first",
+      "configName": "first",
+      "function": "solo_work_remote",
+      "jsonModels": [
+        "first"
+      ],
+      "sseModels": [
+        "first",
+        "first",
+        "first"
+      ]
+    },
+    {
+      "query": "ignored",
+      "configName": "ignored",
+      "function": "solo_work_lite",
+      "jsonModels": [
+        "ignored"
+      ],
+      "sseModels": [
+        "ignored",
+        "ignored",
+        "ignored"
+      ]
+    },
+    {
+      "query": "later",
+      "configName": "later",
+      "function": "solo_work_lite",
+      "jsonModels": [
+        "later"
+      ],
+      "sseModels": [
+        "later",
+        "later",
+        "later"
+      ]
+    },
+    {
+      "query": "m2",
+      "configName": "m2",
+      "function": "solo_work_lite",
+      "jsonModels": [
+        "m2"
+      ],
+      "sseModels": [
+        "m2",
+        "m2",
+        "m2"
+      ]
+    },
+    {
+      "query": "skip-remote",
+      "configName": "skip-remote",
+      "function": "solo_work_lite",
+      "jsonModels": [
+        "skip-remote"
+      ],
+      "sseModels": [
+        "skip-remote",
+        "skip-remote",
+        "skip-remote"
+      ]
+    },
+    {
+      "query": "skip-usage",
+      "configName": "skip-usage",
+      "function": "solo_work_lite",
+      "jsonModels": [
+        "skip-usage"
+      ],
+      "sseModels": [
+        "skip-usage",
+        "skip-usage",
+        "skip-usage"
+      ]
+    },
+    {
+      "query": "last",
+      "configName": "last",
+      "function": "solo_coder",
+      "jsonModels": [
+        "last"
+      ],
+      "sseModels": [
+        "last",
+        "last",
+        "last"
+      ]
+    },
+    {
+      "query": "fifth-channel",
+      "configName": "last-alias",
+      "function": "solo_coder",
+      "jsonModels": [
+        "last-alias"
+      ],
+      "sseModels": [
+        "last-alias",
+        "last-alias",
+        "last-alias"
+      ]
+    },
+    {
+      "query": "unknown",
+      "configName": "unknown",
+      "function": "solo_work_lite",
+      "jsonModels": [
+        "unknown"
+      ],
+      "sseModels": [
+        "unknown",
+        "unknown",
+        "unknown"
+      ]
+    }
+  ]
+}

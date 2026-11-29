@@ -19,11 +19,23 @@ type Prepared struct {
 // messages/tools. It always asks SOLO for a stream; whether to aggregate that
 // stream into one client response is a separate downstream decision.
 func (c Connection) Encode(ctx context.Context, catalog Catalog, requested string, in Prepared) ([]byte, error) {
+	body, _, err := c.EncodeWithModel(ctx, catalog, requested, in)
+	return body, err
+}
+
+// EncodeWithModel returns the envelope and the same model that was put on its
+// wire. Adapters can label the client response without resolving twice or
+// reparsing an outbound body.
+func (c Connection) EncodeWithModel(ctx context.Context, catalog Catalog, requested string, in Prepared) ([]byte, string, error) {
 	fields, err := c.NewFields(ctx, catalog, requested)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return encodePrepared(fields, in)
+	body, err := encodePrepared(fields, in)
+	if err != nil {
+		return nil, "", err
+	}
+	return body, fields.Model, nil
 }
 func encodePrepared(fields Fields, in Prepared) ([]byte, error) {
 	type envelope struct {
