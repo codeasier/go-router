@@ -18,11 +18,11 @@ The current 9router connector is a large JavaScript/TypeScript codebase. go-rout
 - OpenAI-compatible `/v1/chat/completions` (streaming and non-streaming), `/v1/models`, and the existing client protocol adapters used by the active providers.
 - Provider registry, API-key and OAuth connections, token refresh, routing/fallback/combo, usage accounting.
 - Phase 1 providers: HTTP/API-key and OAuth chat providers (see [docs/PORTING.md](docs/PORTING.md)).
-- The [two-instance pilot](docs/roadmap/fleet-pilot.md) includes a minimal unified Dashboard for versioned model changes, node health, usage, quota and traffic controls. Browser/web-cookie and advanced Dashboard features are later.
+- The [two-instance pilot](docs/roadmap/fleet-pilot.md) includes a minimal unified Dashboard for versioned model changes, node health, usage, quota and traffic controls. Advanced Dashboard features are later.
 
 ## Non-goals (v1)
 
-- Browser automation / web-cookie providers such as `deepseek-web` (phase 2).
+- DeepSeek Web (`deepseek-web`) is not planned for migration. Other browser or web-cookie providers require explicit scope approval.
 - Full Dashboard feature parity or an embedded Dashboard on every gateway node.
 - Async provider task APIs, video generation, multi-node exactly-once budgets, and MITM.
 

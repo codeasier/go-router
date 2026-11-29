@@ -26,8 +26,8 @@ The #23 title is retained as recorded in this snapshot. In the current roadmap, 
 | [#16](https://github.com/codeasier/go-router/issues/16) | M3 — Persistence, admin API, and operations | M3.3: minimal admin API | `kind:feature`, `area:admin`, `priority:p1` |
 | [#17](https://github.com/codeasier/go-router/issues/17) | M3 — Persistence, admin API, and operations | M3.4: observability and operations | `kind:feature`, `area:observability`, `priority:p1` |
 | [#18](https://github.com/codeasier/go-router/issues/18) | M3 — Persistence, admin API, and operations | M3.5: packaging and security review | `kind:task`, `area:security`, `area:release`, `priority:p1` |
-| [#19](https://github.com/codeasier/go-router/issues/19) | M4 — Phase 2 data plane | M4.1: browser automation ADR and isolation | `kind:adr`, `area:browser`, `priority:p1` |
-| [#20](https://github.com/codeasier/go-router/issues/20) | M4 — Phase 2 data plane | M4.2: deepseek-web provider | `kind:feature`, `area:browser`, `area:provider`, `priority:p1` |
+| [#19](https://github.com/codeasier/go-router/issues/19) | M4 — Phase 2 data plane | M4.1: browser automation ADR and isolation (historical; not a migration gate) | `kind:adr`, `area:browser`, `priority:p1` |
+| [#20](https://github.com/codeasier/go-router/issues/20) | M4 — Phase 2 data plane | M4.2: DeepSeek Web (not planned for migration) | `kind:feature`, `area:browser`, `area:provider`, `priority:p1` |
 | [#21](https://github.com/codeasier/go-router/issues/21) | M4 — Phase 2 data plane | M4.3: custom embeddings and image/media endpoints | `kind:feature`, `area:provider`, `priority:p2` |
 | [#22](https://github.com/codeasier/go-router/issues/22) | M4 — Phase 2 data plane | M4.4: browser/download fault injection and parity | `kind:test`, `area:browser`, `priority:p2` |
 | [#23](https://github.com/codeasier/go-router/issues/23) | M5 — Dashboard, parity, and release | M5.1: dashboard ADR and MVP | `kind:adr`, `kind:feature`, `area:admin`, `priority:p2` |

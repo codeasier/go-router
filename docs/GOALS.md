@@ -117,15 +117,13 @@ OAuth / specialized HTTP:
 
 ### Phase 2 — additional data plane
 
-- `deepseek-web` (web-cookie; remains on the JS 9router until this phase)
-- other browser/web-cookie providers only if explicitly added later
 - custom embedding provider nodes
 - image/media endpoints for in-scope providers (for example, Antigravity image generation)
 
 ### Out of scope for v1
 
 - Advanced Dashboard features beyond the two-instance operations pilot.
-- OpenRouter is excluded. Providers not listed above are out of scope. They remain on the existing 9router deployment and must not receive new connector acceptance work.
+- DeepSeek Web (`deepseek-web`) and OpenRouter are excluded. Browser or web-cookie providers require separate scope approval. Providers not listed above are out of scope. They remain on the existing 9router deployment and must not receive new connector acceptance work.
 - Test fixtures and stale connections (`kimchi-nope`, bulk `openai-compatible-*` test rows).
 - Async provider task APIs, video generation, and background task polling.
 - Multi-node global exactly-once budgets and cross-node account pooling.
@@ -161,6 +159,5 @@ Phase 2 providers and advanced UI are not prerequisites for the core v1 candidat
 - SQLite driver: pure-Go (`modernc.org/sqlite`) versus CGO (`mattn/go-sqlite3`).
 - Configuration format: YAML versus TOML.
 - Admin API authentication and exposure model.
-- Browser automation approach for Phase 2: in-process CDP versus a sidecar.
 - Dashboard technology and the versioned control protocol (see ADR 0003).
 - Final confirmation of G3 performance targets after the M1 benchmark.

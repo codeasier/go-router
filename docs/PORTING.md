@@ -1,6 +1,6 @@
 # Porting Scope and Invariants
 
-Status: **M0 — initial scope**.
+Status: **current migration scope**.
 
 go-router is an independent Go implementation. 9router is used as a behavioral reference and is MIT-licensed; go-router does not redistribute 9router source code.
 
@@ -30,14 +30,12 @@ OAuth / specialized HTTP:
 
 ### Phase 2
 
-- `deepseek-web` (web-cookie; remains on 9router until Phase 2)
-- explicitly approved browser/web-cookie providers
 - custom embedding provider nodes
 - image/media endpoints for in-scope providers
 
 ### Excluded
 
-- OpenRouter and providers not listed above.
+- DeepSeek Web (`deepseek-web`), OpenRouter, and providers not listed above. Browser or web-cookie providers require separate scope approval.
 - Test fixtures and stale connections such as `kimchi-nope` and bulk `openai-compatible-*` test rows.
 - Async provider task APIs, video, background task polling.
 - Multi-node exactly-once budgets and cross-node account pools.

@@ -155,6 +155,6 @@ Open decision: pure-Go `modernc.org/sqlite` for a single static binary versus CG
 - SQLite driver and migration strategy.
 - Config format and secret provider.
 - Admin API surface and authentication.
-- Browser automation approach for Phase 2.
+- Browser automation is out of the current migration scope; revisit its architecture only if a browser provider is explicitly added.
 - Dashboard runtime, management authentication, and ingress adapter details for the first fleet pilot.
 - Whether to reuse the 9router provider catalog JSON or generate a Go-native catalog.
