@@ -1,0 +1,998 @@
+[
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山"
+    },
+    "target": "gemini-3.1-flash-image",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "not exposed"
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "aspect_ratio": "3:2",
+      "negative_prompt": "fog",
+      "n": 1,
+      "response_format": "b64_json"
+    },
+    "target": "gemini-3.1-flash-image-3x2",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山\n\nNegative prompt: fog"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "not exposed"
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                  }
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+                  }
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1024x1024"
+    },
+    "target": "gemini-3.1-flash-image-1x1",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "not exposed"
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1024x1024",
+      "aspect_ratio": "3:2",
+      "negative_prompt": "fog",
+      "n": 1,
+      "response_format": "b64_json"
+    },
+    "target": "gemini-3.1-flash-image-3x2",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山\n\nNegative prompt: fog"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "not exposed"
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                  }
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+                  }
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1024x1792"
+    },
+    "target": "gemini-3.1-flash-image-9x16",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "not exposed"
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1024x1792",
+      "aspect_ratio": "3:2",
+      "negative_prompt": "fog",
+      "n": 1,
+      "response_format": "b64_json"
+    },
+    "target": "gemini-3.1-flash-image-3x2",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山\n\nNegative prompt: fog"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "not exposed"
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                  }
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+                  }
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1792x1024"
+    },
+    "target": "gemini-3.1-flash-image-16x9",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "not exposed"
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1792x1024",
+      "aspect_ratio": "3:2",
+      "negative_prompt": "fog",
+      "n": 1,
+      "response_format": "b64_json"
+    },
+    "target": "gemini-3.1-flash-image-3x2",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山\n\nNegative prompt: fog"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "not exposed"
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                  }
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+                  }
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1024x1536"
+    },
+    "target": "gemini-3.1-flash-image-2x3",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "not exposed"
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1024x1536",
+      "aspect_ratio": "3:2",
+      "negative_prompt": "fog",
+      "n": 1,
+      "response_format": "b64_json"
+    },
+    "target": "gemini-3.1-flash-image-3x2",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山\n\nNegative prompt: fog"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "not exposed"
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                  }
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+                  }
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1536x1024"
+    },
+    "target": "gemini-3.1-flash-image-3x2",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "not exposed"
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "有光的山",
+      "size": "1536x1024",
+      "aspect_ratio": "3:2",
+      "negative_prompt": "fog",
+      "n": 1,
+      "response_format": "b64_json"
+    },
+    "target": "gemini-3.1-flash-image-3x2",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "有光的山\n\nNegative prompt: fog"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "not exposed"
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                  }
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+                  }
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "final only"
+    },
+    "target": "gemini-3.1-flash-image",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "final only"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "do not expose fixture thought",
+                "thought": true
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ],
+    "label": "thought-text"
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "final only"
+    },
+    "target": "gemini-3.1-flash-image",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "final only"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "not exposed"
+              },
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                },
+                "thoughtSignature": "c3ludGhldGljLWZpeHR1cmUtc2ln"
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ],
+    "label": "signed-image"
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "final only"
+    },
+    "target": "gemini-3.1-flash-image",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "final only"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "do not expose fixture thought",
+                  "thought": true,
+                  "thoughtSignature": "dGV4dC1zaWc="
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                  },
+                  "thoughtSignature": "c3ludGhldGljLWZpeHR1cmUtc2ln"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ],
+    "label": "wrapped-thought-and-signature"
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "visible pixels only"
+    },
+    "target": "gemini-3.1-flash-image",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "visible pixels only"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "thought": false,
+                "thoughtSignature": "c3ludGhldGljLWZpeHR1cmUtc2ln",
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ],
+    "label": "explicit-not-thought",
+    "visibility": [
+      true
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "visible pixels only"
+    },
+    "target": "gemini-3.1-flash-image",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "visible pixels only"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "thought": true,
+                "thoughtSignature": "c3ludGhldGljLWZpeHR1cmUtc2ln",
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              },
+              {
+                "thoughtSignature": "c3ludGhldGljLWZpeHR1cmUtc2ln",
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+    ],
+    "label": "bare-hidden-before-final",
+    "visibility": [
+      false,
+      true
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "visible pixels only"
+    },
+    "target": "gemini-3.1-flash-image",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "visible pixels only"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "thought": true,
+                  "thoughtSignature": "c3ludGhldGljLWZpeHR1cmUtc2ln",
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                  }
+                },
+                {
+                  "thought": false,
+                  "thoughtSignature": "c3ludGhldGljLWZpeHR1cmUtc2ln",
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+                  }
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+    ],
+    "label": "wrapped-hidden-before-final",
+    "visibility": [
+      false,
+      true
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "visible pixels only"
+    },
+    "target": "gemini-3.1-flash-image",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "visible pixels only"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "thought": true,
+                "thoughtSignature": "c3ludGhldGljLWZpeHR1cmUtc2ln",
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ],
+    "label": "bare-hidden-only",
+    "visibility": [
+      false
+    ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "visible pixels only"
+    },
+    "target": "gemini-3.1-flash-image",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "visible pixels only"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "thought": true,
+                  "thoughtSignature": "c3ludGhldGljLWZpeHR1cmUtc2ln",
+                  "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                  }
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ],
+    "label": "wrapped-hidden-only",
+    "visibility": [
+      false
+    ]
+  }
+]
