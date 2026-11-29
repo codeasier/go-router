@@ -4,6 +4,7 @@ package singlepilot
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -62,10 +63,11 @@ func NewConfigured(provider string, names []string, baseURL, key string, log jou
 
 // Connection is an immutable operator-defined Chat connection.
 type Connection struct {
-	id, key string
-	models  []string
-	headers map[string]string
-	prepare func(string, *openaichat.ParsedRequest, []string) (*openaichat.Prepared, error)
+	id, key            string
+	openCodeConnection string
+	models             []string
+	headers            map[string]string
+	prepare            func(string, *openaichat.ParsedRequest, []string) (*openaichat.Prepared, error)
 }
 
 func (Connection) String() string     { return "Chat connection (redacted)" }
@@ -114,6 +116,47 @@ func Xiaomi(names []string, region, key string) (Connection, error) {
 	}}, nil
 }
 
+// OpenCodeGo configures a single API-key native Chat connection. Its stable,
+// nonsecret identity seeds only connection-local fallback, not explicit client sessions.
+func OpenCodeGo(connectionID string, names []string, key string) (Connection, error) {
+	const provider = "opencode-go"
+	if !attemptlog.ValidRouteIDs(provider, provider, connectionID) || strings.ContainsAny(connectionID, "/:") || strings.EqualFold(connectionID, provider) {
+		return Connection{}, errors.New("invalid OpenCode Go connection ID")
+	}
+	for _, name := range names {
+		if strings.EqualFold(connectionID, name) || !openaichat.OpenCodeGoChatModel(name) {
+			return Connection{}, errors.New("invalid OpenCode Go Chat model or connection ID")
+		}
+	}
+	return Connection{id: provider, openCodeConnection: connectionID, key: key, models: append([]string(nil), names...)}, nil
+}
+
+func (c Connection) connectionID() string {
+	if c.openCodeConnection != "" {
+		return c.openCodeConnection
+	}
+	return c.id
+}
+
+// Keep the selected provider wrapper intact: OpenCode Go adds its dedicated
+// session in NewRequest. All other adapters see only Accept, not ingress headers.
+type preparedChat interface {
+	BodyDigest() [sha256.Size]byte
+	NewRequest(context.Context, string) (*http.Request, error)
+	DecodeMedia(context.Context, *http.Response, func(string, []byte) error) (openaichat.Observation, error)
+}
+
+func (c Connection) prepareChat(model string, input *openaichat.ParsedRequest, headers http.Header, resolver *openaichat.OpenCodeGoSessionResolver) (preparedChat, error) {
+	if c.openCodeConnection != "" {
+		session, err := resolver.Resolve(c.openCodeConnection, headers, input)
+		if err != nil {
+			return nil, err
+		}
+		return openaichat.PrepareOpenCodeGoParsed(model, input, headers.Values("Accept"), session)
+	}
+	return c.prepare(model, input, headers.Values("Accept"))
+}
+
 func NewConnections(log journal, connections ...Connection) (http.Handler, error) {
 	return connectionRoutes(log, chatTransport(), 30*time.Second, connections...)
 }
@@ -132,8 +175,18 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 	}
 	specs := make([]catalog.ProviderSpec, 0, len(connections))
 	byID := make(map[string]Connection, len(connections))
+	var resolver *openaichat.OpenCodeGoSessionResolver
+	usedConnectionIDs := make(map[string]bool, len(connections))
 	for _, c := range connections {
-		if len(c.models) == 0 || len(c.models) > 128 || c.prepare == nil {
+		cid := c.connectionID()
+		if usedConnectionIDs[cid] {
+			return nil, errors.New("duplicate Chat connection ID")
+		}
+		usedConnectionIDs[cid] = true
+		if c.openCodeConnection != "" && resolver == nil {
+			resolver = openaichat.NewOpenCodeGoSessionResolver()
+		}
+		if len(c.models) == 0 || len(c.models) > 128 || (c.prepare == nil && c.openCodeConnection == "") {
 			return nil, errors.New("invalid Chat connection")
 		}
 		models := make([]catalog.ModelSpec, 0, len(c.models))
@@ -143,15 +196,15 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 		}
 		for _, name := range c.models {
 			id := c.id + "/" + name
-			if !attemptlog.ValidRouteIDs(c.id, id, c.id) {
+			if !attemptlog.ValidRouteIDs(c.id, id, cid) {
 				return nil, errors.New("configured Chat route ID cannot be recorded in the journal")
 			}
 			for _, candidate := range connections {
-				if candidate.key != "" && strings.Contains(id, candidate.key) {
-					return nil, errors.New("provider credential overlaps with a public model ID")
+				if candidate.key != "" && (strings.Contains(id, candidate.key) || strings.Contains(cid, candidate.key)) {
+					return nil, errors.New("provider credential overlaps with a model or connection ID")
 				}
 			}
-			probe, err := c.prepare(name, parsed, []string{"application/json"})
+			probe, err := c.prepareChat(name, parsed, http.Header{"Accept": {"application/json"}, "X-Session-Id": {"startup"}}, resolver)
 			if err != nil {
 				return nil, err
 			}
@@ -220,7 +273,7 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			return
 		}
 		connection := byID[model.ProviderID]
-		request, err := connection.prepare(model.Name, input, r.Header.Values("Accept"))
+		request, err := connection.prepareChat(model.Name, input, r.Header, resolver)
 		if err != nil {
 			reject(w, 400, "invalid Chat body")
 			return
@@ -249,7 +302,7 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			return
 		}
 		if err = log.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: model.ProviderID,
-			Model: model.ID, ConnectionID: model.ProviderID, Operation: "chat", BodyDigest: request.BodyDigest()}); err != nil {
+			Model: model.ID, ConnectionID: connection.connectionID(), Operation: "chat", BodyDigest: request.BodyDigest()}); err != nil {
 			reject(w, 503, "dispatch journal unavailable")
 			return
 		}
@@ -277,9 +330,17 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			return nil
 		})
 		if err != nil && !started {
-			if ctx.Err() == nil && errors.Is(err, openaichat.ErrHTTPStatus) && observation.HTTPStatus == http.StatusTooManyRequests {
-				reject(w, http.StatusTooManyRequests, "upstream rate limited")
-				return
+			if ctx.Err() == nil && errors.Is(err, openaichat.ErrHTTPStatus) {
+				switch {
+				case observation.HTTPStatus == http.StatusTooManyRequests:
+					reject(w, http.StatusTooManyRequests, "upstream rate limited")
+					return
+				case connection.openCodeConnection != "" && observation.HTTPStatus == http.StatusBadRequest:
+					// Keep the native request-error classification, not the
+					// provider's body, headers, or a new dispatch attempt.
+					reject(w, http.StatusBadRequest, "upstream rejected Chat request")
+					return
+				}
 			}
 			upstreamFailure(w, ctx, err)
 		}

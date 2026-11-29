@@ -1,6 +1,6 @@
 # Single-instance generic Chat pilot
 
-This is a loopback-only pilot for an operator-configured OpenAI-compatible **Chat** connection and/or native VolceAPI Chat. It exposes the configured models, supports explicit JSON and SSE Chat, and does not need the Dashboard. It is off by default. It is not 9router parity: this slice does not implement Responses, Messages, proxy pools, fallback, or usage settlement.
+This is a loopback-only pilot for an operator-configured OpenAI-compatible **Chat** connection and/or selected native API-key Chat connections (VolceAPI, xAI, Xiaomi Token Plan and OpenCode Go). It exposes the configured models, supports explicit JSON and SSE Chat, and does not need the Dashboard. It is off by default. It is not 9router parity: this slice does not implement Responses, Messages, proxy pools, fallback, or usage settlement.
 
 Use a trusted local host. Loopback and exact Host checks are not user authentication; do not publish this pilot through a reverse proxy. Each configured connection uses its own HTTPS origin and path with normal TLS verification. The inlet cannot choose the upstream. The pilot does not use ambient proxy settings, follow redirects, or replay an attempt.
 
@@ -117,7 +117,14 @@ creates new calls. Unbounded/malformed inputs are outside this slice.
 
 - xAI API-key mode: set `GO_ROUTER_XAI_CHAT_KEY` and pass `-xai-chat-models` with the explicitly selected Chat models. OAuth, Responses, media and Grok CLI are not enabled.
 - Xiaomi Token Plan: set `GO_ROUTER_XIAOMI_CHAT_KEY` and pass `-xiaomi-chat-models mimo-v2.6-pro,mimo-v2.6-flash`. Use `-xiaomi-chat-region` to select `sgp` (default), `cn`, or `ams`. A legacy `xiaomi-tokenplan-cn` import must keep region `cn`; no input model or alias selects an upstream region. The Claude Messages and audio routes are not enabled.
-- OpenCode Go native Chat has an offline request adapter. It is not mounted: explicit session selection and session isolation must be integrated before enabling it in the daemon.
+
+### OpenCode Go API-key Chat
+
+Set `GO_ROUTER_OPENCODE_GO_CHAT_KEY` in the private operator environment and add `-opencode-go-chat-models glm-5,kimi-k3 -opencode-go-chat-connection inference-a` to a loopback provider-pilot invocation with `-generic-chat-journal`. The connection ID is a stable, nonsecret label **for this credential slot**, not a key, client session, provider or model name. There is one OpenCode Go slot per process; it can coexist with the other listed native connections and a separately configured generic connection. Only curated models with an explicit Chat transport are allowed. A selected request such as `{"model":"opencode-go/glm-5","stream":false,"messages":[{"role":"user","content":"hello"}]}` goes to `https://opencode.ai/inference/go/openai/v1/chat/completions`. There is no configurable upstream host, OAuth, Messages, Responses or automatic account switching. Neither an environment key alone nor the generic provider ID enables the lane.
+
+OpenCode Go constructs its own outbound session header: a valid native `X-Opencode-Session` takes precedence; otherwise the pinned client/session rules derive it. The resolver uses bounded per-process caches for connection-scoped fallback. Neither this header nor the incoming credentials, cookies or session-selector headers are copied to other connections. Generic operator headers do not apply to OpenCode Go. The dispatch journal records the operator connection ID and body digest, never the session or provider key. Local readiness does not test supplier reachability or credentials.
+
+### xAI and Xiaomi request and response handling
 
 For these two native Chat connections, the OpenAI-format message filter drops empty non-tool turns, removes unsupported content blocks and per-block signature/cache metadata, and translates supported hybrid tool definitions and choices. Native JSON schemas remain native. The scope is ordinary OpenAI Chat, not full 9router protocol translation, thinking overrides, account rotation, retry policies, or provider availability.
 

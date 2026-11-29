@@ -1,0 +1,320 @@
+package singlepilot
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/codeasier/go-router/internal/attemptlog"
+)
+
+type vec struct {
+	Name, Model, Connection string
+	Input                   json.RawMessage
+	Headers                 map[string]string
+	Relation                bool
+	Transport               struct {
+		Method, URL string
+		Headers     map[string]string
+		Body        any
+	}
+	Up struct {
+		Status     int
+		Type, Body string
+	}
+	Client struct {
+		Type         string
+		Body         any
+		Status, Done int
+		TerminalRaw  string
+		Events       []any
+	}
+}
+
+func TestOpenCodeGoPinnedRouteDifferential(t *testing.T) {
+	rejectionStatus, rejectionMessage := 400, "upstream rejected Chat request"
+	switch os.Getenv("OC_ERROR_POLICY") {
+	case "current":
+	case "historical-502":
+		rejectionStatus, rejectionMessage = 502, "invalid upstream response"
+	default:
+		t.Fatal("missing or unknown error-policy expectation")
+	}
+	var corpus struct{ Rows []vec }
+	b, e := os.ReadFile(os.Getenv("OC_ROWS"))
+	if e != nil || fmt.Sprintf("%x", sha256.Sum256(b)) != "5066c56f9778348bb8f805d266725939521b0aee4d041e28cd87dcf84c507415" || json.Unmarshal(b, &corpus) != nil {
+		t.Fatal("bad or unpinned corpus")
+	}
+	expected := make(chan vec, 1)
+	intents := make(chan attemptlog.Intent, 1)
+	statuses := []map[string]any{}
+	sessions := map[string]string{}
+	var bodies, authority, headers, financials, media, clientRaw, clientSem int
+	peer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var v vec
+		var in attemptlog.Intent
+		select {
+		case v = <-expected:
+		default:
+			t.Error("unexpected extra dispatch")
+			w.WriteHeader(500)
+			return
+		}
+		select {
+		case in = <-intents:
+		default:
+			t.Error("missing journal")
+			w.WriteHeader(500)
+			return
+		}
+		raw, e := io.ReadAll(r.Body)
+		if e != nil {
+			t.Error(e)
+			return
+		}
+		var body any
+		if json.Unmarshal(raw, &body) != nil {
+			t.Error("bad wire")
+			return
+		}
+		if !reflect.DeepEqual(body, v.Transport.Body) {
+			t.Errorf("mismatching body %s", v.Name)
+		} else {
+			bodies++
+		}
+		if in.BodyDigest != sha256.Sum256(raw) || in.Provider != "opencode-go" || in.ConnectionID != v.Connection || in.Model != "opencode-go/"+v.Model {
+			t.Error("journal route or digest mismatch")
+		} else {
+			financials++
+		}
+		if r.TLS != nil && "https://"+r.Host+r.URL.RequestURI() == v.Transport.URL && r.Method == v.Transport.Method {
+			authority++
+		} else {
+			t.Error("wrong TLS destination")
+		}
+		hdrOk := true
+		sid := r.Header.Get("X-Opencode-Session")
+		if v.Relation {
+			if !regexp.MustCompile(`^ses_[0-9a-f]{32}$`).MatchString(sid) {
+				hdrOk = false
+			}
+			sessions[v.Name] = sid
+		} else if sid != v.Transport.Headers["x-opencode-session"] {
+			hdrOk = false
+		}
+		if r.Header.Get("Authorization") != "Bearer test-fixture-key-"+strings.TrimPrefix(v.Connection, "conn-") || r.Header.Get("Accept") != v.Transport.Headers["accept"] || r.Header.Get("Content-Type") != v.Transport.Headers["content-type"] {
+			hdrOk = false
+		}
+		for k := range r.Header {
+			switch strings.ToLower(k) {
+			case "authorization", "content-type", "content-length", "accept", "accept-encoding", "x-opencode-session", "user-agent":
+			default:
+				hdrOk = false
+			}
+		}
+		if hdrOk {
+			headers++
+		} else {
+			t.Errorf("%s header/session mismatch", v.Name)
+		}
+		w.Header().Set("Content-Type", v.Up.Type)
+		w.WriteHeader(v.Up.Status)
+		fmt.Fprint(w, v.Up.Body)
+	}))
+	defer peer.Close()
+	tr := peer.Client().Transport.(*http.Transport).Clone()
+	defer tr.CloseIdleConnections()
+	tr.Proxy = nil
+	tr.TLSClientConfig.ServerName = "example.com"
+	tr.DialContext = func(ctx context.Context, n, addr string) (net.Conn, error) {
+		if fmt.Sprintf("%x", sha256.Sum256([]byte(addr))) != "d0ca4fd5b4adf174c34792d9aa204994b2a495270dcc7fdb24d3d2ed01ea6b6a" {
+			return nil, net.ErrClosed
+		}
+		return (&net.Dialer{}).DialContext(ctx, n, peer.Listener.Addr().String())
+	}
+	fronts := map[string]*httptest.Server{}
+	for _, conn := range []string{"conn-a", "conn-b"} {
+		c, e := OpenCodeGo(conn, []string{"glm-5", "kimi-k3", "deepseek-v4-flash"}, "test-fixture-key-"+strings.TrimPrefix(conn, "conn-"))
+		if e != nil {
+			t.Fatal(e)
+		}
+		h, e := connectionRoutes(journalFunc(func(i attemptlog.Intent) error {
+			select {
+			case intents <- i:
+			default:
+				t.Error("more than one outstanding intent")
+			}
+			return nil
+		}), tr, time.Second*3, c)
+		if e != nil {
+			t.Fatal(e)
+		}
+		front := httptest.NewServer(h)
+		// No redirects, proxy, or general-purpose dialer on the client side either.
+		local := front.Client()
+		local.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		frontTransport := &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if addr != front.Listener.Addr().String() {
+				return nil, net.ErrClosed
+			}
+			return (&net.Dialer{}).DialContext(ctx, network, addr)
+		}}
+		local.Transport = frontTransport
+		defer frontTransport.CloseIdleConnections()
+		fronts[conn] = front
+		defer front.Close()
+	}
+	for _, v := range corpus.Rows {
+		expected <- v
+		front := fronts[v.Connection]
+		q, e := http.NewRequest("POST", front.URL+"/v1/chat/completions", bytes.NewReader(v.Input))
+		if e != nil {
+			t.Fatal(e)
+		}
+		q.Header.Set("Content-Type", "application/json")
+		for k, val := range v.Headers {
+			q.Header.Set(k, val)
+		}
+		res, e := front.Client().Do(q)
+		if e != nil {
+			t.Fatal(e)
+		}
+		b, e := io.ReadAll(res.Body)
+		res.Body.Close()
+		if e != nil {
+			t.Fatal(e)
+		}
+		if len(expected) != 0 {
+			<-expected
+			t.Errorf("%s was not dispatched", v.Name)
+		}
+		state := map[string]any{"name": v.Name, "status": res.StatusCode, "wantStatus": v.Client.Status}
+		mt := res.Header.Get("Content-Type")
+		if mt == v.Client.Type {
+			media++
+		}
+		if mt == "application/json" {
+			var actual any
+			if json.Unmarshal(b, &actual) != nil {
+				t.Error("invalid JSON client response")
+			}
+			bodyEqual := reflect.DeepEqual(actual, v.Client.Body)
+			state["bodyEqual"] = bodyEqual
+			if bodyEqual && res.StatusCode == v.Client.Status {
+				clientRaw++
+				clientSem++
+			}
+			if v.Name == "upstream-400" || v.Name == "malformed-json" {
+				message := "invalid upstream response"
+				if v.Name == "upstream-400" {
+					message = rejectionMessage
+				}
+				// Check the whole public envelope: no raw text, token, or extra upstream fields.
+				want := map[string]any{"error": map[string]any{"message": message}}
+				state["sanitized"] = reflect.DeepEqual(actual, want)
+				if state["sanitized"] != true {
+					t.Error("unexpected or unsanitized error response")
+				}
+			}
+		} else if mt == "text/event-stream" {
+			events := []any{}
+			done := 0
+			end := ""
+			str := string(b)
+			if strings.HasSuffix(str, "data: [DONE]\r\n\r\n") {
+				end = "data: [DONE]\r\n\r\n"
+			} else if strings.HasSuffix(str, "data: [DONE]\n\n") {
+				end = "data: [DONE]\n\n"
+			}
+			for _, line := range strings.Split(str, "\n") {
+				line = strings.TrimSpace(line)
+				if !strings.HasPrefix(line, "data:") {
+					continue
+				}
+				v := strings.TrimSpace(line[5:])
+				if v == "[DONE]" {
+					done++
+					continue
+				}
+				var a any
+				if json.Unmarshal([]byte(v), &a) != nil {
+					t.Error("invalid frame")
+				} else {
+					events = append(events, a)
+				}
+			}
+			ev := reflect.DeepEqual(events, v.Client.Events)
+			ok := ev && done == v.Client.Done && res.StatusCode == v.Client.Status
+			state["eventsEqual"] = ev
+			state["done"] = done
+			state["wantDone"] = v.Client.Done
+			state["terminalBytesEqual"] = end == v.Client.TerminalRaw
+			state["canonicalLF"] = end == "data: [DONE]\n\n"
+			if ok {
+				clientSem++
+				if end == v.Client.TerminalRaw {
+					clientRaw++
+				}
+			}
+		}
+		statuses = append(statuses, state)
+	}
+	for a, b := range map[string]string{"fallback-a1": "fallback-a2", "assistant-a1": "assistant-a2"} {
+		if sessions[a] == "" || sessions[a] != sessions[b] {
+			t.Error("session equality failed")
+		}
+	}
+	classes := map[string]bool{}
+	for _, n := range []string{"fallback-a1", "assistant-a1", "fallback-b", "assistant-b"} {
+		s := sessions[n]
+		if s == "" || classes[s] {
+			t.Error("independent sessions overlap")
+		}
+		classes[s] = true
+	}
+	for _, s := range statuses {
+		n := s["name"].(string)
+		if n == "malformed-json" || n == "upstream-400" || n == "input-crlf-done" || n == "input-no-done" {
+			t.Logf("boundary: %v", s)
+		}
+		switch n {
+		case "input-crlf-done":
+			if s["eventsEqual"] != true || s["status"] != s["wantStatus"] || s["done"] != s["wantDone"] || s["canonicalLF"] != true || s["terminalBytesEqual"] != false {
+				t.Error("unexpected CRLF behavior")
+			}
+		case "input-no-done":
+			if s["status"] != s["wantStatus"] || s["eventsEqual"] != true || s["done"] != 0 || s["wantDone"] != 1 {
+				t.Error("unexpected truncation behavior")
+			}
+		case "malformed-json":
+			if s["status"] != 502 || s["sanitized"] != true {
+				t.Error("unexpected invalid JSON status")
+			}
+		case "upstream-400":
+			if s["status"] != rejectionStatus || s["sanitized"] != true {
+				t.Error("unexpected HTTP error status")
+			}
+
+		default:
+			if s["status"] != s["wantStatus"] || s["bodyEqual"] == false || s["eventsEqual"] == false || s["terminalBytesEqual"] == false || s["done"] != s["wantDone"] {
+				t.Errorf("new mismatch %s", n)
+			}
+		}
+	}
+	if len(corpus.Rows) != 57 || headers != 57 || bodies != 57 || authority != 57 || media != 57 || financials != 57 {
+		t.Error("scope counts changed")
+	}
+	t.Logf("body/headers/target/intent/response media/client semantics/terminal included: %d/%d/%d/%d/%d/%d/%d of %d", bodies, headers, authority, financials, media, clientSem, clientRaw, len(corpus.Rows))
+}

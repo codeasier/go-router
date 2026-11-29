@@ -11,13 +11,20 @@ import (
 	"github.com/codeasier/go-router/internal/singlepilot"
 )
 
-func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string) (*server.Server, func(), error) {
+type openCodeGoFlags struct {
+	models, connectionID string
+}
+
+func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags) (*server.Server, func(), error) {
 	generic := provider != "" || models != "" || base != ""
-	native := volce != "" || xai != "" || xiaomi != ""
+	native := volce != "" || xai != "" || xiaomi != "" || openCode.models != ""
+	if (openCode.models == "") != (openCode.connectionID == "") {
+		return nil, nil, errors.New("OpenCode Go Chat requires both models and a nonsecret connection ID")
+	}
 	if region != "" && xiaomi == "" {
 		return nil, nil, errors.New("Xiaomi region requires Xiaomi Chat models")
 	}
-	if dir == "" || (!generic && !native) || len(models) > 16<<10 || len(volce) > 16<<10 || len(xai) > 16<<10 || len(xiaomi) > 16<<10 {
+	if dir == "" || (!generic && !native) || len(models) > 16<<10 || len(volce) > 16<<10 || len(xai) > 16<<10 || len(xiaomi) > 16<<10 || len(openCode.models) > 16<<10 {
 		return nil, nil, errors.New("provider Chat requires a journal and bounded model lists")
 	}
 	if generic && (provider == "" || models == "" || base == "") {
@@ -52,6 +59,14 @@ func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, regio
 		}
 		if xiaomi != "" {
 			c, err := singlepilot.Xiaomi(strings.Split(xiaomi, ","), region, os.Getenv("GO_ROUTER_XIAOMI_CHAT_KEY"))
+			if err != nil {
+				closeJournal()
+				return nil, nil, err
+			}
+			connections = append(connections, c)
+		}
+		if openCode.models != "" {
+			c, err := singlepilot.OpenCodeGo(openCode.connectionID, strings.Split(openCode.models, ","), os.Getenv("GO_ROUTER_OPENCODE_GO_CHAT_KEY"))
 			if err != nil {
 				closeJournal()
 				return nil, nil, err
