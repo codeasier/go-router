@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,17 +41,30 @@ func embeddingMode(f *flag.FlagSet) (bool, error) {
 			if v.Value.String() == "" {
 				invalid = true
 			}
-		} else if v.Name != "addr" {
-			other = true
+		} else {
+			switch v.Name {
+			case "generic-chat-provider", "generic-chat-base-url", "generic-chat-models", "generic-chat-journal":
+				if v.Value.String() == "" {
+					invalid = true
+				}
+			case "addr":
+			default:
+				other = true
+			}
 		}
 	})
 	if enabled && (invalid || other || f.NArg() != 0) {
-		return false, errors.New("Embeddings requires nonempty options and cannot be combined with another serving mode")
+		return false, errors.New("Embeddings requires nonempty options and can only be combined with fully configured generic Chat")
 	}
 	return enabled, nil
 }
 
-func prepareEmbeddings(addr string, o embeddingOptions) (*server.Server, func(), error) {
+type genericChatFlags struct {
+	provider, models, base, journal string
+	headersJSON                     *string
+}
+
+func prepareEmbeddings(addr string, o embeddingOptions, chat *genericChatFlags) (*server.Server, func(), error) {
 	if _, ok := os.LookupEnv("GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL"); ok {
 		return nil, nil, errors.New("Embeddings does not support the generic Chat strict proxy")
 	}
@@ -80,9 +94,51 @@ func prepareEmbeddings(addr string, o embeddingOptions) (*server.Server, func(),
 		cleanup()
 		return nil, nil, err
 	}
-	model := map[string]string{"object": "model", "id": o.route.Provider + "/" + o.route.Model, "owned_by": o.route.Provider}
+	type publicModel struct {
+		ID      string `json:"id"`
+		Object  string `json:"object"`
+		OwnedBy string `json:"owned_by"`
+	}
+	embeddingID := o.route.Provider + "/" + o.route.Model
+	models := []publicModel{{embeddingID, "model", o.route.Provider}}
 	mux := http.NewServeMux()
 	mux.Handle("/v1/embeddings", h)
+	if chat != nil {
+		// The held nonblocking journal lock also rejects filesystem aliases
+		// of this directory. Never open the same log under two lane owners.
+		if chat.journal == o.journal {
+			cleanup()
+			return nil, nil, errors.New("Chat and Embeddings require separate journals")
+		}
+		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, "", "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil)
+		if err != nil {
+			cleanup()
+			return nil, nil, err
+		}
+		closeEmbedding := cleanup
+		cleanup = func() { closeChat(); closeEmbedding() }
+		// Both adapters validated these exact, case-sensitive configured IDs.
+		// Only their POST handlers are delegated; discovery is owned here.
+		chatKey := os.Getenv("GO_ROUTER_GENERIC_CHAT_KEY")
+		if strings.Contains(embeddingID, chatKey) || strings.Contains(o.route.ConnectionID, chatKey) || strings.Contains(o.route.UpstreamModel, chatKey) || strings.Contains(o.route.BaseURL, chatKey) || strings.Contains(chat.base, key) {
+			cleanup()
+			return nil, nil, errors.New("credential overlaps with route configuration")
+		}
+		for _, name := range strings.Split(chat.models, ",") {
+			id := chat.provider + "/" + name
+			if id == embeddingID {
+				cleanup()
+				return nil, nil, errors.New("duplicate qualified Chat and Embeddings model ID")
+			}
+			if strings.Contains(id, key) {
+				cleanup()
+				return nil, nil, errors.New("credential overlaps with route configuration")
+			}
+			models = append(models, publicModel{id, "model", chat.provider})
+		}
+		slices.SortFunc(models, func(a, b publicModel) int { return strings.Compare(a.ID, b.ID) })
+		mux.Handle("POST /v1/chat/completions", routes)
+	}
 	respond := func(value any) http.HandlerFunc {
 		return func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
@@ -90,7 +146,7 @@ func prepareEmbeddings(addr string, o embeddingOptions) (*server.Server, func(),
 			_ = json.NewEncoder(w).Encode(value)
 		}
 	}
-	mux.HandleFunc("GET /v1/models", respond(map[string]any{"object": "list", "data": []map[string]string{model}}))
+	mux.HandleFunc("GET /v1/models", respond(map[string]any{"object": "list", "data": models}))
 	mux.HandleFunc("GET /readyz", respond(map[string]bool{"ready": true}))
 	s, err := server.NewLocalProvider(addr, mux)
 	if err != nil {

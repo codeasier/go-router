@@ -17,7 +17,10 @@ import (
 	"github.com/codeasier/go-router/internal/version"
 )
 
-func main() {
+func main() { os.Exit(run()) }
+
+// Return before exiting so owned journals close on listener failures, too.
+func run() int {
 	addr := flag.String("addr", ":20128", "inference listen address")
 	adminAddr := flag.String("admin-addr", "", "optional read-only management listener (numeric loopback address:port; requires -node-id and GO_ROUTER_MANAGEMENT_KEY)")
 	nodeID := flag.String("node-id", "", "stable, non-secret node ID for the management listener")
@@ -58,18 +61,18 @@ func main() {
 		}
 		if flag.NFlag() != 1 || flag.NArg() != 0 {
 			logger.Error("journal initialization is a standalone operation")
-			os.Exit(1)
+			return 1
 		}
 		j, err := attemptlog.Create(dir)
 		if err != nil || j.Close() != nil {
 			logger.Error("could not initialize dispatch journal")
-			os.Exit(1)
+			return 1
 		}
-		return
+		return 0
 	}
 	if *showVersion {
 		fmt.Printf("go-router %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
-		return
+		return 0
 	}
 
 	// An explicitly empty native flag is a configuration error, not permission
@@ -82,7 +85,7 @@ func main() {
 	})
 	if emptyOpenCodeFlag {
 		logger.Error("explicit OpenCode Go Chat flags must be nonempty")
-		os.Exit(1)
+		return 1
 	}
 	var key string
 	if *adminAddr != "" {
@@ -97,37 +100,40 @@ func main() {
 	headers, headersConfigured := os.LookupEnv("GO_ROUTER_GENERIC_CHAT_HEADERS_JSON")
 	if headersConfigured && !genericEnabled {
 		logger.Error("generic Chat outbound headers require the generic Chat pilot")
-		os.Exit(1)
+		return 1
 	}
 	embeddingsEnabled, modeErr := embeddingMode(flag.CommandLine)
 	if modeErr != nil {
 		logger.Error("invalid Embeddings serving mode", "err", modeErr)
-		os.Exit(1)
+		return 1
+	}
+	var headersJSON *string
+	if headersConfigured {
+		headersJSON = &headers
 	}
 	if embeddingsEnabled {
-		pilot, cleanup, err := prepareEmbeddings(*addr, embeddings)
+		var chat *genericChatFlags
+		if genericEnabled || *genericJournal != "" {
+			chat = &genericChatFlags{*genericProvider, *genericModels, *genericBase, *genericJournal, headersJSON}
+		}
+		pilot, cleanup, err := prepareEmbeddings(*addr, embeddings, chat)
 		if err != nil {
 			logger.Error("invalid Embeddings configuration", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		inference = pilot
 		defer cleanup()
-	}
-	if genericEnabled || *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *xiaomiRegion != "" || *openCodeModels != "" || *openCodeConnection != "" || *genericJournal != "" {
-		var headersJSON *string
-		if headersConfigured {
-			headersJSON = &headers
-		}
+	} else if genericEnabled || *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *xiaomiRegion != "" || *openCodeModels != "" || *openCodeConnection != "" || *genericJournal != "" {
 		if *syntheticDir != "" || *configPath != "" || *adminAddr != "" || *nodeID != "" {
 			logger.Error("provider Chat cannot be combined with synthetic, node configuration or management modes")
-			os.Exit(1)
+			return 1
 		}
 		// This executable has no trusted xAI OAuth provisioning/refresh adapter.
 		// Static xAI flags must never implicitly opt in to OAuth.
 		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil)
 		if err != nil {
 			logger.Error("invalid provider Chat configuration", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		inference = pilot
 		defer cleanup()
@@ -138,7 +144,7 @@ func main() {
 		inference, cleanup, err = prepareSynthetic(*addr, *syntheticDir, config, logger)
 		if err != nil {
 			logger.Error("invalid synthetic configuration", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		defer cleanup()
 	}
@@ -149,7 +155,7 @@ func main() {
 		defer stopReload()
 		if _, err := config.load(context.Background()); err != nil {
 			logger.Error("invalid node configuration")
-			os.Exit(1)
+			return 1
 		}
 	}
 
@@ -158,12 +164,12 @@ func main() {
 		admin, err := server.NewManagementWithIdentity(*adminAddr, *nodeID, key, config.identity)
 		if err != nil {
 			logger.Error("invalid management configuration", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		servers = append(servers, admin)
 	} else if *nodeID != "" {
 		logger.Error("node ID requires a management listener")
-		os.Exit(1)
+		return 1
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -182,9 +188,10 @@ func main() {
 		config.fence()
 	}); err != nil {
 		logger.Error("server failed", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	logger.Info("stopped")
+	return 0
 }
 
 func serve(ctx context.Context, servers []*server.Server, beforeDrain func()) error {

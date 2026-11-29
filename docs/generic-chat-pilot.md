@@ -17,6 +17,9 @@ The base path is used as written, with `/chat/completions` appended; include `/v
 
 The dispatch journal is required: its intent is persisted before forwarding a request. A recorded intent without a complete application result does not prove successful upstream execution. A failed or interrupted stream is not automatically retried. An upstream 429 returns a sanitized JSON 429 before any stream begins, without forwarding the provider error body or retry headers. A full journal refuses new dispatch; this pilot does not rotate or delete records.
 
+For a **single listener serving both generic Chat and custom Embeddings**, see
+[the combined startup example](custom-embeddings.md#serve-generic-chat-and-custom-embeddings-on-the-same-port). Native Chat modes remain separate from Embeddings.
+
 ## Optional VolceAPI native Chat
 
 Set `GO_ROUTER_VOLCE_CHAT_KEY` using the local secret environment and pass
