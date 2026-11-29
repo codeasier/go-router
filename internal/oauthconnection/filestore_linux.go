@@ -330,10 +330,25 @@ func (s *FileStore) Initialize(ctx context.Context, c Credentials) error {
 	})
 }
 
+// Disable permanently disables exactly one local binding at the expected
+// revision. It is a local fence, not provider revocation. The durable
+// tombstone prevents both late Commit and later Initialize from resurrecting
+// this key. It retains the fact of a pending exchange, never its credentials.
+// As for other writes, read back if the result was ambiguous; never reapply
+// the operation using a newly observed revision without a new decision.
+func (s *FileStore) Disable(ctx context.Context, k Key, expected uint64) error {
+	return s.update(ctx, k, func(r Record, exists bool) (Record, error) {
+		if !exists || !r.Active || r.Revision != expected || expected == math.MaxUint64 {
+			return Record{}, ErrFileStoreConflict
+		}
+		return Record{Credentials: Credentials{Key: k}, Revision: expected + 1, Pending: r.Pending}, nil
+	})
+}
+
 func (s *FileStore) Claim(ctx context.Context, k Key, prev uint64) (uint64, error) {
 	err := s.update(ctx, k, func(r Record, exists bool) (Record, error) {
-		// Reserve room for a complete claim/commit pair.
-		if !exists || !r.Active || r.Pending || r.Revision != prev || prev >= math.MaxUint64-1 {
+		// Reserve room for claim, commit, and a subsequent terminal disable.
+		if !exists || !r.Active || r.Pending || r.Revision != prev || prev >= math.MaxUint64-2 {
 			return Record{}, ErrFileStoreConflict
 		}
 		r.Revision++
@@ -351,7 +366,7 @@ func (s *FileStore) Commit(ctx context.Context, k Key, claim uint64, c Credentia
 		return ErrBinding
 	}
 	return s.update(ctx, k, func(r Record, exists bool) (Record, error) {
-		if !exists || !r.Active || !r.Pending || r.Revision != claim || claim == math.MaxUint64 {
+		if !exists || !r.Active || !r.Pending || r.Revision != claim || claim >= math.MaxUint64-1 {
 			return Record{}, ErrFileStoreConflict
 		}
 		return Record{Credentials: c, Revision: r.Revision + 1, Active: true}, nil

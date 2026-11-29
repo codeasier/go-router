@@ -13,6 +13,7 @@ func OpenFileStore(context.Context, string, []byte) (*FileStore, error) {
 	return nil, ErrFileStoreUnsupported
 }
 func (*FileStore) Initialize(context.Context, Credentials) error { return ErrFileStoreUnsupported }
+func (*FileStore) Disable(context.Context, Key, uint64) error    { return ErrFileStoreUnsupported }
 func (*FileStore) Load(context.Context, Key) (Record, error) {
 	return Record{}, ErrFileStoreUnsupported
 }

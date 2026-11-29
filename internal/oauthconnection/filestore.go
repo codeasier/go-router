@@ -1,6 +1,7 @@
 package oauthconnection
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hmac"
@@ -89,13 +90,25 @@ func (c fileCodec) seal(k Key, r Record) ([]byte, error) {
 	if err != nil || r.Key != k {
 		return nil, ErrBinding
 	}
-	if r.Revision == 0 || r.Pending && !r.Active || r.Access.value == "" || r.Refresh.value == "" || !fileExpiryOK(r.ExpiresAt) || len(r.Access.value) > tokenLimit || len(r.Refresh.value) > tokenLimit {
+	// An inactive record is a terminal tombstone: it stores neither secrets
+	// nor expiry. Pending records retain only their unresolved-claim flag.
+	// Older readers reject these zero-length credentials and cannot reuse them.
+	if !r.Active {
+		if r.Revision < 2 || r.Credentials != (Credentials{Key: k}) {
+			return nil, ErrFileStoreUnavailable
+		}
+		var p [recordHeader]byte
+		if r.Pending {
+			p[0] = 2
+		}
+		binary.BigEndian.PutUint64(p[1:9], r.Revision)
+		return c.aead.Seal([]byte(fileMagic), nil, p[:], []byte(fileMagic+name)), nil
+	}
+	if r.Revision == 0 || r.Access.value == "" || r.Refresh.value == "" || !fileExpiryOK(r.ExpiresAt) || len(r.Access.value) > tokenLimit || len(r.Refresh.value) > tokenLimit {
 		return nil, ErrFileStoreUnavailable
 	}
 	p := make([]byte, recordHeader, recordHeader+len(r.Access.value)+len(r.Refresh.value))
-	if r.Active {
-		p[0] |= 1
-	}
+	p[0] = 1
 	if r.Pending {
 		p[0] |= 2
 	}
@@ -124,10 +137,18 @@ func (c fileCodec) open(k Key, b []byte) (Record, error) {
 	}
 	defer clear(p)
 	rev := binary.BigEndian.Uint64(p[1:9])
+	if p[0] == 0 || p[0] == 2 {
+		// The entire expiry/length region must be zero, with no token bytes.
+		var empty [recordHeader - 9]byte
+		if rev < 2 || !bytes.Equal(p[9:], empty[:]) {
+			return Record{}, ErrFileStoreUnavailable
+		}
+		return Record{Credentials: Credentials{Key: k}, Revision: rev, Pending: p[0] == 2}, nil
+	}
 	ns := binary.BigEndian.Uint32(p[17:21])
 	a := binary.BigEndian.Uint32(p[21:25])
 	r := binary.BigEndian.Uint32(p[25:29])
-	if p[0] > 3 || p[0] == 2 || rev == 0 || ns >= 1e9 || a > tokenLimit || r > tokenLimit || int(a+r) != len(p)-recordHeader {
+	if p[0] > 3 || rev == 0 || ns >= 1e9 || a > tokenLimit || r > tokenLimit || int(a+r) != len(p)-recordHeader {
 		return Record{}, ErrFileStoreUnavailable
 	}
 	expiry := time.Unix(int64(binary.BigEndian.Uint64(p[9:17])), int64(ns)).UTC()
@@ -136,7 +157,7 @@ func (c fileCodec) open(k Key, b []byte) (Record, error) {
 	if ae != nil || re != nil || !fileExpiryOK(expiry) {
 		return Record{}, ErrFileStoreUnavailable
 	}
-	return Record{Credentials: Credentials{Key: k, Access: access, Refresh: refresh, ExpiresAt: expiry}, Revision: rev, Active: p[0]&1 != 0, Pending: p[0]&2 != 0}, nil
+	return Record{Credentials: Credentials{Key: k, Access: access, Refresh: refresh, ExpiresAt: expiry}, Revision: rev, Active: true, Pending: p[0]&2 != 0}, nil
 }
 
 func fileExpiryOK(t time.Time) bool {

@@ -2,10 +2,8 @@ package antigravityimage
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"image/png"
 	"io"
 	"strings"
 	"unicode/utf8"
@@ -87,7 +85,7 @@ func prepare(raw []byte) (string, []byte, error) {
 	}
 	for k := range m {
 		switch k {
-		case "model", "prompt", "size", "aspect_ratio", "negative_prompt", "n", "response_format":
+		case "model", "prompt", "size", "aspect_ratio", "negative_prompt", "n", "response_format", "reference_images", "images", "reference_image", "image":
 		default:
 			return "", nil, malformed
 		}
@@ -136,7 +134,12 @@ func prepare(raw []byte) (string, []byte, error) {
 	if ratio != "" {
 		target += "-" + strings.ReplaceAll(ratio, ":", "x")
 	}
-	body, _ := json.Marshal(map[string]any{"contents": []any{map[string]any{"role": "user", "parts": []any{map[string]string{"text": prompt}}}}})
+	parts, e := referenceParts(m)
+	if e != nil || (len(parts) == 0 && len(raw) > maxRequest) {
+		return "", nil, malformed
+	}
+	parts = append(parts, outboundPart{Text: prompt})
+	body, _ := json.Marshal(map[string]any{"contents": []any{map[string]any{"role": "user", "parts": parts}}})
 	return target, body, nil
 }
 
@@ -249,16 +252,8 @@ func project(raw []byte) ([][]byte, error) {
 		if mt != "image/png" || !ok || len(s) == 0 || len(s) > 3<<20 || strings.ContainsAny(s, "\r\n") {
 			return nil, malformed
 		}
-		b, e := base64.StdEncoding.Strict().DecodeString(s)
+		b, _, e := checkedPNG(s, 4096, 4<<20)
 		if e != nil {
-			return nil, malformed
-		}
-		cfg, e := png.DecodeConfig(bytes.NewReader(b))
-		if e != nil || cfg.Width > 4096 || cfg.Height > 4096 || int64(cfg.Width)*int64(cfg.Height) > 4<<20 {
-			return nil, malformed
-		}
-		reader := bytes.NewReader(b)
-		if _, e := png.Decode(reader); e != nil || reader.Len() != 0 {
 			return nil, malformed
 		}
 		if !thought {

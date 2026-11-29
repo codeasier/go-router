@@ -22,7 +22,7 @@ import (
 const (
 	nativeModel = "gemini-3.1-flash-image"
 	PublicModel = "antigravity/" + nativeModel
-	maxRequest  = 32 << 10
+	maxRequest  = 32 << 10 // Preserve the original bound for text-only calls.
 	maxReply    = 4 << 20
 )
 
@@ -76,7 +76,7 @@ func newFlight(connection string, record func(attemptlog.Intent) error, exchange
 			reject(w, 503)
 			return
 		}
-		raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequest))
+		raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, maxReferenceRequest))
 		if e != nil {
 			reject(w, 400)
 			return
