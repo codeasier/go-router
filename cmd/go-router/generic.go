@@ -16,6 +16,19 @@ type openCodeGoFlags struct {
 }
 
 func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth) (*server.Server, func(), error) {
+	routes, cleanup, err := openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir, headersJSON, openCode, xaiOAuth)
+	if err != nil {
+		return nil, nil, err
+	}
+	srv, err := server.NewLocalProvider(addr, routes)
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	return srv, cleanup, nil
+}
+
+func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth) (http.Handler, func(), error) {
 	generic := provider != "" || models != "" || base != ""
 	native := volce != "" || xai != "" || xiaomi != "" || openCode.models != "" || xaiOAuth != nil
 	if xaiOAuth != nil && xai != "" {
@@ -105,10 +118,5 @@ func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, regio
 		closeJournal()
 		return nil, nil, err
 	}
-	srv, err := server.NewLocalProvider(addr, routes)
-	if err != nil {
-		closeJournal()
-		return nil, nil, err
-	}
-	return srv, closeJournal, nil
+	return routes, closeJournal, nil
 }

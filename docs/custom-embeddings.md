@@ -2,9 +2,10 @@
 
 The stock `go-router` executable can list one configured model and serve
 `POST /v1/embeddings` with one static-key HTTPS upstream. It runs without a
-dashboard. This opt-in mode is **Embeddings only**: Chat, Messages, media,
-management and live configuration reload are not mounted. The existing Chat
-and default modes do not change. A key in the environment alone does nothing.
+dashboard. Embeddings flags alone enable only Embeddings. With explicit
+generic Chat configuration, the **same process and listener** can also serve
+Chat. Nothing is enabled by an environment key alone; Messages, media,
+management and live configuration reload are not part of this mode.
 
 Use a trusted local host. The listener requires an exact numeric loopback
 address and port, rejects a different Host and rejects browser Origin headers.
@@ -50,12 +51,46 @@ a reverse proxy or use it as a multi-tenant service.
    ledger, and recovering it does not replay a request. Unknown models do
    not dispatch; interrupted or invalid responses are not returned as success.
 
+## Serve generic Chat and custom Embeddings on the same port
+
+Keep the Embeddings key and journal above. Set `GO_ROUTER_GENERIC_CHAT_KEY`
+in the local secret environment and initialize a **different** private journal
+for Chat. Run **one** process with both sets of flags (stop any previous
+standalone listener on that port):
+
+```sh
+mkdir -m 700 "$HOME/go-router-chat-journal"
+go-router -init-generic-chat-journal "$HOME/go-router-chat-journal"
+go-router -addr 127.0.0.1:20128 \
+  -generic-chat-provider openai-compatible-demo -generic-chat-models chat-a \
+  -generic-chat-base-url https://chat.example/v1 \
+  -generic-chat-journal "$HOME/go-router-chat-journal" \
+  -embeddings-provider openai-compatible-demo -embeddings-model vector-a \
+  -embeddings-upstream-model upstream-embed -embeddings-connection emb-1 \
+  -embeddings-base-url https://vectors.example/v1 \
+  -embeddings-journal "$HOME/go-router-embedding-journal"
+```
+
+`GET /v1/models` lists both qualified model IDs in sorted order. Either
+operation must use its own model: `openai-compatible-demo/chat-a` at
+`POST /v1/chat/completions`, `openai-compatible-demo/vector-a` at
+`POST /v1/embeddings`. Different models may share a provider name; an
+identical qualified model ID or shared journal refuses startup. One local
+`/readyz` indicates both configurations initialized, not that either provider
+or credential has been tested live. Each request still uses only its own
+credential, HTTPS origin, operation-specific limits and journal; generic
+operator headers apply only to Chat. No retry, cross-route fallback or resume
+on restart. Native Chat flags, strict proxy (even set empty), management and
+synthetic modes are deliberately not accepted in combination with Embeddings.
+
 **Verification:** the Linux subprocess test builds `./cmd/go-router`, starts
 it against an isolated TLS fixture and checks the public endpoints. It compares
 44 request vectors and 30 response vectors with fixed
 `codeasier/9router@39a793a282629ad8f1bfd6ce703e5dad26be700a`, including
 forwarded bodies, no-send errors, and preservation of response/usage fields.
 Cancellation, default-off behavior, untrusted TLS and no startup replay are
-also checked. This is not a live supplier run, a multi-model pool, media
+also checked. A two-origin subprocess case tests simultaneous Chat and Embeddings,
+model/credential isolation, independent durable intents and no startup replay.
+This is not a live supplier run, a multi-model pool, media
 support or durable usage settlement. See the
 [handler contract](../internal/embeddingflight/README.md).

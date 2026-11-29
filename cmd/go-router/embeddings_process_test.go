@@ -38,6 +38,8 @@ func TestEmbeddingsExecutable(t *testing.T) {
 		t.Fatalf("build: %v %s", err, out)
 	}
 
+	t.Run("generic-chat-coexists", func(t *testing.T) { testGenericChatAndEmbeddings(t, bin) })
+
 	journal := filepath.Join(tmp, "journal")
 	if err := os.Mkdir(journal, 0700); err != nil {
 		t.Fatal(err)
