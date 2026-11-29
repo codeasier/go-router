@@ -211,3 +211,71 @@ func TestNativeProjectionDeliveryFailure(t *testing.T) {
 		t.Fatal("delivery failure classified as complete", err)
 	}
 }
+
+func TestTerminalFrameByProvider(t *testing.T) {
+	const media = "text/event-stream"
+	const chunk = "data: " + `{"choices":[{"delta":{"content":"ok"}}],"created":1,"object":"chat.completion.chunk"}` + "\n\n"
+	pr, err := ParseClientRequest([]byte(`{"model":"test","messages":[{"role":"user","content":"hi"}],"stream":true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := New("https://example.test/v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type prepare func(string, *ParsedRequest, []string) (*Prepared, error)
+	for _, lane := range []struct {
+		name, model string
+		prepare     prepare
+		native      bool
+	}{
+		{"generic", "test", a.PrepareParsed, false},
+		{"volce", "test", PrepareVolceParsed, false},
+		{"xai", "grok-4", PrepareXAIParsed, true},
+		{"xiaomi", "mimo-v2.6-flash", func(m string, r *ParsedRequest, a []string) (*Prepared, error) {
+			return PrepareXiaomiParsed("cn", m, r, a)
+		}, true},
+	} {
+		t.Run(lane.name, func(t *testing.T) {
+			p, err := lane.prepare(lane.model, pr, []string{media})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, terminal := range []string{"data: [DONE]\r\n\r\n", ": heartbeat\r\ndata: [DONE]\r\n\r\n"} {
+				out, obs, err := fixtureDecode(t, p, media, chunk+terminal)
+				want := terminal
+				if lane.native {
+					want = nativeDone
+				}
+				if err != nil || !obs.Complete || obs.Usage != nil || len(out) != 2 || out[1] != want {
+					t.Fatalf("terminal frame: %q, complete=%v err=%v", out, obs.Complete, err)
+				}
+			}
+		})
+	}
+}
+
+func TestNativeTerminalOutputBudget(t *testing.T) {
+	// Pre-charge the bytes already sent; the only remaining upstream events
+	// are one ordinary chunk and its completion. No large stream is needed.
+	const chunk = "data: " + `{"choices":[{"delta":{"content":"ok"}}],"created":1,"object":"chat.completion.chunk"}` + "\n\n"
+	const up = chunk + ": heartbeat\r\ndata: [DONE]\r\n\r\n"
+	for _, tc := range []struct {
+		name  string
+		extra int
+	}{{"exact", 0}, {"one_byte_short", 1}} {
+		t.Run(tc.name, func(t *testing.T) {
+			alreadySent := maxResponse - len(chunk) - len(nativeDone) + tc.extra
+			state := &nativeChatResponse{promptTokens: 1, outputBytes: alreadySent}
+			var emitted []string
+			usage, err := decodeStream(context.Background(), strings.NewReader(up), func(b []byte) error { emitted = append(emitted, string(b)); return nil }, state)
+			if tc.extra == 0 {
+				if err != nil || usage != nil || !reflect.DeepEqual(emitted, []string{chunk, nativeDone}) || alreadySent+len(strings.Join(emitted, "")) != maxResponse {
+					t.Fatalf("exact budget: %q %v", emitted, err)
+				}
+			} else if !errors.Is(err, ErrInvalidResponse) || usage != nil || len(emitted) != 0 {
+				t.Fatalf("short budget: %q %v", emitted, err)
+			}
+		})
+	}
+}

@@ -155,6 +155,11 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 			if !sawChoices {
 				return nil, ErrIncompleteSSE
 			}
+			if projection != nil {
+				// Finish with the same fixed frame reserved by the native
+				// encoder, irrespective of upstream comments or line endings.
+				event.Raw = []byte(nativeTerminalFrame)
+			}
 		} else {
 			p, valid := chatwire.ParsePayload(event.Data, "chat.completion.chunk")
 			if !valid && errorPayload(event.Data) {

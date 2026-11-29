@@ -17,6 +17,8 @@ import (
 // context estimate, NOT tokens consumed. Keep mutable state local to Decode.
 const nativeUsageBuffer = 2000
 
+const nativeTerminalFrame = "data: [DONE]\n\n"
+
 type nativeChatResponse struct {
 	promptTokens, contentUnits, outputBytes int
 	toolIDs                                 map[any]string
@@ -175,7 +177,7 @@ func (n *nativeChatResponse) clientJSON(raw []byte, stream bool) ([]byte, error)
 	if stream {
 		n.outputBytes += len(data) + 8
 		// Reserve room for the final data: [DONE] frame as well.
-		if len(data)+8 > chatwire.MaxEvent || n.outputBytes > maxResponse-len("data: [DONE]\n\n") {
+		if len(data)+8 > chatwire.MaxEvent || n.outputBytes > maxResponse-len(nativeTerminalFrame) {
 			return nil, ErrInvalidResponse
 		}
 	}
