@@ -6,12 +6,20 @@ OAuth startup flag**. Supplying a key, setting unrelated environment variables,
 or naming a generic upstream does not activate the native OAuth lane.
 
 An operator-side integration in this command package can pass a non-nil
-`operatorXAIOAuth` to `prepareProviderChat`. It must supply nonsecret account
-and connection IDs, a selection from the pinned native xAI Chat models, an
-already-open encrypted credential store, and its own authorized, xAI-bound
-refresh implementation and freshness margin. Configuration by itself performs
-no login, store initialization, credential lookup or refresh. A listed model
-means the route is configured, not that its account can currently dispatch.
+`operatorXAIOAuth` to `prepareProviderChat`. It must supply **either** explicit
+nonsecret account and connection IDs **or** a non-nil snapshot of up to 128
+already-authorized xAI OAuth bindings, not both. A snapshot must have unique
+connection IDs and explicit positive priorities; among active entries, the
+lowest number wins. Mixed providers, invalid IDs, tied active priorities, or
+no active entry fail startup. Selection happens once at startup. If the
+chosen credential later becomes unavailable, the handler fails without
+trying another account. No request can influence selection.
+
+Both forms also require models from the pinned native xAI Chat catalog, an
+already-open encrypted credential store, and an authorized, xAI-bound refresh
+implementation and freshness margin. Startup performs no login, store
+initialization, credential lookup or refresh. A listed model means the route
+is configured, not that its account can currently dispatch.
 At request time the existing one-attempt journal, credential manager and fixed
 xAI Chat transport handle the bound account/connection. The API-key and OAuth
 lanes cannot claim the same xAI namespace, and the operator integration cannot
