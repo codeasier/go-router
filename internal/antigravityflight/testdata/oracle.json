@@ -1,0 +1,857 @@
+[
+  {
+    "query": {
+      "model": "gemini-pro-agent",
+      "messages": [
+        {
+          "role": "user",
+          "content": "文本 0"
+        }
+      ]
+    },
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "文本 0"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "query": {
+      "model": "gemini-pro-agent",
+      "messages": [
+        {
+          "role": "assistant",
+          "content": "文本 0"
+        }
+      ]
+    },
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "..."
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "text": "文本 0"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Continue."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "query": {
+      "model": "gemini-pro-agent",
+      "messages": [
+        {
+          "role": "user",
+          "content": "文本 0"
+        },
+        {
+          "role": "assistant",
+          "content": "文本 1"
+        },
+        {
+          "role": "user",
+          "content": "文本 2"
+        }
+      ]
+    },
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "文本 0"
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "text": "文本 1"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "文本 2"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "query": {
+      "model": "gemini-pro-agent",
+      "messages": [
+        {
+          "role": "user",
+          "content": "文本 0"
+        },
+        {
+          "role": "user",
+          "content": "文本 1"
+        }
+      ]
+    },
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "文本 0"
+          },
+          {
+            "text": "文本 1"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "query": {
+      "model": "gemini-pro-agent",
+      "messages": [
+        {
+          "role": "assistant",
+          "content": "文本 0"
+        },
+        {
+          "role": "assistant",
+          "content": "文本 1"
+        }
+      ]
+    },
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "..."
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "text": "文本 0"
+          },
+          {
+            "text": "文本 1"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Continue."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "query": {
+      "model": "gemini-pro-agent",
+      "messages": [
+        {
+          "role": "assistant",
+          "content": "文本 0"
+        },
+        {
+          "role": "user",
+          "content": "文本 1"
+        },
+        {
+          "role": "user",
+          "content": "文本 2"
+        },
+        {
+          "role": "assistant",
+          "content": "文本 3"
+        }
+      ]
+    },
+    "contents": [
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "..."
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "text": "文本 0"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "文本 1"
+          },
+          {
+            "text": "文本 2"
+          }
+        ]
+      },
+      {
+        "role": "model",
+        "parts": [
+          {
+            "text": "文本 3"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Continue."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ]
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "stop",
+    "usage": null
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "stop",
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 4,
+          "totalTokenCount": 7
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "stop",
+    "usage": {
+      "prompt_tokens": 3,
+      "completion_tokens": 4,
+      "total_tokens": 7
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "MAX_TOKENS"
+          }
+        ]
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "length",
+    "usage": null
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "MAX_TOKENS"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "length",
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "MAX_TOKENS"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 4,
+          "totalTokenCount": 7
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "length",
+    "usage": {
+      "prompt_tokens": 3,
+      "completion_tokens": 4,
+      "total_tokens": 7
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "SAFETY"
+          }
+        ]
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": null
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "SAFETY"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "SAFETY"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 4,
+          "totalTokenCount": 7
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": {
+      "prompt_tokens": 3,
+      "completion_tokens": 4,
+      "total_tokens": 7
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "RECITATION"
+          }
+        ]
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": null
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "RECITATION"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "RECITATION"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 4,
+          "totalTokenCount": 7
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": {
+      "prompt_tokens": 3,
+      "completion_tokens": 4,
+      "total_tokens": 7
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "BLOCKLIST"
+          }
+        ]
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": null
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "BLOCKLIST"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "BLOCKLIST"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 4,
+          "totalTokenCount": 7
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": {
+      "prompt_tokens": 3,
+      "completion_tokens": 4,
+      "total_tokens": 7
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "PROHIBITED_CONTENT"
+          }
+        ]
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": null
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "PROHIBITED_CONTENT"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 0,
+          "candidatesTokenCount": 0,
+          "totalTokenCount": 0
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    }
+  },
+  {
+    "frame": {
+      "response": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "text": "一"
+                },
+                {
+                  "text": "二"
+                }
+              ]
+            },
+            "finishReason": "PROHIBITED_CONTENT"
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 3,
+          "candidatesTokenCount": 4,
+          "totalTokenCount": 7
+        }
+      }
+    },
+    "text": [
+      "一",
+      "二"
+    ],
+    "finish": "content_filter",
+    "usage": {
+      "prompt_tokens": 3,
+      "completion_tokens": 4,
+      "total_tokens": 7
+    }
+  }
+]

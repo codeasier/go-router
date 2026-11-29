@@ -1,0 +1,986 @@
+[
+  {
+    "name": "json",
+    "lane": "trae",
+    "req": {
+      "model": "m1",
+      "stream": false,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\ndata: {\"reasoning_content\":\"A\",\"response\":\"B\"}\n\nevent: output\ndata: {\"response\":\"C\"}\n\nevent: token_usage\ndata: {\"prompt_tokens\":0,\"completion_tokens\":2,\"cache_read_input_tokens\":1}\n\nevent: done\ndata: {\"finish_reason\":\"length\"}\n\n",
+    "endpoint": "https://trae-api-cn.mchost.guru/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high"
+    },
+    "expected": [
+      {
+        "object": "chat.completion",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "BC",
+              "reasoning_content": "A"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 2,
+          "prompt_tokens_details": {
+            "cached_tokens": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "stream",
+    "lane": "trae",
+    "req": {
+      "model": "m1",
+      "stream": true,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\r\ndata: {\"response\":\"text\"}\r\n\r\nevent: token_usage\r\ndata: {\"reasoning_tokens\":0}\r\n\r\ndata: [DONE]\r\n\r\n",
+    "endpoint": "https://trae-api-cn.mchost.guru/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high"
+    },
+    "expected": [
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "content": "text"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "empty-known-usage",
+    "lane": "trae",
+    "req": {
+      "model": "m1",
+      "stream": false,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: token_usage\ndata: {}\n\nevent: done\ndata: {}\n\n",
+    "endpoint": "https://trae-api-cn.mchost.guru/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high"
+    },
+    "expected": [
+      {
+        "object": "chat.completion",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": ""
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {}
+      }
+    ]
+  },
+  {
+    "name": "network-error-json",
+    "lane": "trae",
+    "req": {
+      "model": "m1",
+      "stream": false,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\ndata: {\"response\":\"partial\",\"reasoning_content\":\"R\"}\n\nevent: token_usage\ndata: {\"completion_tokens\":0,\"total_tokens\":0}\n\nevent: done\ndata: {\"finish_reason\":\"network_error\"}\n\n",
+    "endpoint": "https://trae-api-cn.mchost.guru/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high"
+    },
+    "expected": [
+      {
+        "object": "chat.completion",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "partial",
+              "reasoning_content": "R"
+            },
+            "finish_reason": "network_error"
+          }
+        ],
+        "usage": {
+          "completion_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "network-error-sse",
+    "lane": "trae",
+    "req": {
+      "model": "m1",
+      "stream": true,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\ndata: {\"response\":\"partial\",\"reasoning_content\":\"R\"}\n\nevent: token_usage\ndata: {\"completion_tokens\":0,\"total_tokens\":0}\n\nevent: done\ndata: {\"finish_reason\":\"network_error\"}\n\n",
+    "endpoint": "https://trae-api-cn.mchost.guru/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high"
+    },
+    "expected": [
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "content": "partial",
+              "reasoning_content": "R"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "network_error"
+          }
+        ],
+        "usage": {
+          "completion_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "unknown-usage",
+    "lane": "trae",
+    "req": {
+      "model": "m1",
+      "stream": true,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\ndata: {\"reasoning_content\":\"R\"}\n\nevent: done\ndata: {}\n\n",
+    "endpoint": "https://trae-api-cn.mchost.guru/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high"
+    },
+    "expected": [
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "reasoning_content": "R"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "stop"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "json",
+    "lane": "trae-enterprise",
+    "req": {
+      "model": "m1",
+      "stream": false,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\ndata: {\"reasoning_content\":\"A\",\"response\":\"B\"}\n\nevent: output\ndata: {\"response\":\"C\"}\n\nevent: token_usage\ndata: {\"prompt_tokens\":0,\"completion_tokens\":2,\"cache_read_input_tokens\":1}\n\nevent: done\ndata: {\"finish_reason\":\"length\"}\n\n",
+    "endpoint": "https://console.enterprise.trae.cn/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high",
+      "session_id": "uuidv4"
+    },
+    "expected": [
+      {
+        "object": "chat.completion",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "BC",
+              "reasoning_content": "A"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 2,
+          "prompt_tokens_details": {
+            "cached_tokens": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "stream",
+    "lane": "trae-enterprise",
+    "req": {
+      "model": "m1",
+      "stream": true,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\r\ndata: {\"response\":\"text\"}\r\n\r\nevent: token_usage\r\ndata: {\"reasoning_tokens\":0}\r\n\r\ndata: [DONE]\r\n\r\n",
+    "endpoint": "https://console.enterprise.trae.cn/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high",
+      "session_id": "uuidv4"
+    },
+    "expected": [
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "content": "text"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "empty-known-usage",
+    "lane": "trae-enterprise",
+    "req": {
+      "model": "m1",
+      "stream": false,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: token_usage\ndata: {}\n\nevent: done\ndata: {}\n\n",
+    "endpoint": "https://console.enterprise.trae.cn/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high",
+      "session_id": "uuidv4"
+    },
+    "expected": [
+      {
+        "object": "chat.completion",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": ""
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {}
+      }
+    ]
+  },
+  {
+    "name": "network-error-json",
+    "lane": "trae-enterprise",
+    "req": {
+      "model": "m1",
+      "stream": false,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\ndata: {\"response\":\"partial\",\"reasoning_content\":\"R\"}\n\nevent: token_usage\ndata: {\"completion_tokens\":0,\"total_tokens\":0}\n\nevent: done\ndata: {\"finish_reason\":\"network_error\"}\n\n",
+    "endpoint": "https://console.enterprise.trae.cn/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high",
+      "session_id": "uuidv4"
+    },
+    "expected": [
+      {
+        "object": "chat.completion",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "partial",
+              "reasoning_content": "R"
+            },
+            "finish_reason": "network_error"
+          }
+        ],
+        "usage": {
+          "completion_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "network-error-sse",
+    "lane": "trae-enterprise",
+    "req": {
+      "model": "m1",
+      "stream": true,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\ndata: {\"response\":\"partial\",\"reasoning_content\":\"R\"}\n\nevent: token_usage\ndata: {\"completion_tokens\":0,\"total_tokens\":0}\n\nevent: done\ndata: {\"finish_reason\":\"network_error\"}\n\n",
+    "endpoint": "https://console.enterprise.trae.cn/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high",
+      "session_id": "uuidv4"
+    },
+    "expected": [
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "content": "partial",
+              "reasoning_content": "R"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "network_error"
+          }
+        ],
+        "usage": {
+          "completion_tokens": 0,
+          "total_tokens": 0
+        }
+      }
+    ]
+  },
+  {
+    "name": "unknown-usage",
+    "lane": "trae-enterprise",
+    "req": {
+      "model": "m1",
+      "stream": true,
+      "messages": [
+        {
+          "role": "developer",
+          "content": "context"
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": "问"
+        }
+      ],
+      "reasoning_effort": "high"
+    },
+    "wire": "event: output\ndata: {\"reasoning_content\":\"R\"}\n\nevent: done\ndata: {}\n\n",
+    "endpoint": "https://console.enterprise.trae.cn/api/agent/v3/llm_utils_chat",
+    "envelope": {
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "context"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "name": "fixture",
+          "content": [
+            {
+              "type": "text",
+              "text": "问"
+            }
+          ]
+        }
+      ],
+      "model": "m1",
+      "config_name": "m1",
+      "function": "solo_work_lite",
+      "stream": true,
+      "reasoning_effort": "high",
+      "session_id": "uuidv4"
+    },
+    "expected": [
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "role": "assistant"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {
+              "reasoning_content": "R"
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "object": "chat.completion.chunk",
+        "model": "m1",
+        "choices": [
+          {
+            "index": 0,
+            "delta": {},
+            "finish_reason": "stop"
+          }
+        ]
+      }
+    ]
+  }
+]
