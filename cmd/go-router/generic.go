@@ -15,9 +15,12 @@ type openCodeGoFlags struct {
 	models, connectionID string
 }
 
-func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags) (*server.Server, func(), error) {
+func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth) (*server.Server, func(), error) {
 	generic := provider != "" || models != "" || base != ""
-	native := volce != "" || xai != "" || xiaomi != "" || openCode.models != ""
+	native := volce != "" || xai != "" || xiaomi != "" || openCode.models != "" || xaiOAuth != nil
+	if xaiOAuth != nil && xai != "" {
+		return nil, nil, errors.New("xAI API-key and OAuth modes cannot share the same namespace")
+	}
 	if (openCode.models == "") != (openCode.connectionID == "") {
 		return nil, nil, errors.New("OpenCode Go Chat requires both models and a nonsecret connection ID")
 	}
@@ -40,17 +43,32 @@ func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, regio
 		}
 		options.StrictProxy = &proxy
 	}
+	var oauthConnection singlepilot.Connection
+	if xaiOAuth != nil {
+		var err error
+		oauthConnection, err = xaiOAuth.connection()
+		if err != nil {
+			return nil, nil, err
+		}
+	}
 	journal, err := attemptlog.Open(dir)
 	if err != nil {
 		return nil, nil, err
 	}
 	closeJournal := func() { _ = journal.Close() }
-	names, key := strings.Split(models, ","), os.Getenv("GO_ROUTER_GENERIC_CHAT_KEY")
+	var names []string
+	var key string
+	if generic {
+		names, key = strings.Split(models, ","), os.Getenv("GO_ROUTER_GENERIC_CHAT_KEY")
+	}
 	var routes http.Handler
 	if !native {
 		routes, err = singlepilot.NewConfigured(provider, names, base, key, journal, options)
 	} else {
 		var connections []singlepilot.Connection
+		if xaiOAuth != nil {
+			connections = append(connections, oauthConnection)
+		}
 		if volce != "" {
 			connections = append(connections, singlepilot.Volce(strings.Split(volce, ","), os.Getenv("GO_ROUTER_VOLCE_CHAT_KEY")))
 		}
