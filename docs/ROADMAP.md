@@ -6,7 +6,7 @@ This roadmap is the execution plan for [GOALS.md](GOALS.md) and [PORTING.md](POR
 
 ## Principles
 
-1. Data plane first, with fleet operation interfaces defined alongside M1. The first two-instance pilot includes a minimal Dashboard; browser automation is later.
+1. Data plane first, with fleet operation interfaces defined alongside M1. The first two-instance pilot includes a minimal Dashboard.
 2. No silent retries: execution facts are part of the design, not an afterthought.
 3. Benchmark-driven: every performance claim has a reproducible command and a 9router baseline.
 4. Small PRs: one issue, one PR, one reviewable change; no mixed refactors.
@@ -21,7 +21,7 @@ This roadmap is the execution plan for [GOALS.md](GOALS.md) and [PORTING.md](POR
 | M1 | Core HTTP data plane + first API-key providers | Phase 1 API-key parity; benchmark report; no silent retries | [M1](roadmap/M1-core-data-plane.md) |
 | M2 | OAuth providers + routing + protocol adapters | All Phase 1 providers pass protocol/cancellation/usage tests | [M2](roadmap/M2-oauth-routing.md) |
 | M3 | SQLite, admin API, observability, packaging | Import reproducible; security review; non-root container | [M3](roadmap/M3-persistence-ops.md) |
-| M4 | Browser/web-cookie providers + embeddings/media | Phase 2 tests pass with isolation; no bypass | [M4](roadmap/M4-phase2-data-plane.md) |
+| M4 | Custom embeddings and in-scope media | Phase 2 tests pass with isolation; no bypass | [M4](roadmap/M4-phase2-data-plane.md) |
 | M5 | Full-scope release: advanced Dashboard, Phase 2 parity and soak | Expanded scope validated; release notes published | [M5](roadmap/M5-dashboard-release.md) |
 
 ## Dependency and critical path
@@ -63,7 +63,6 @@ Every issue must satisfy:
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Browser automation is complex and fragile | M4 delay | Keep it out of v1; ADR and isolation first |
 | OAuth/provider APIs drift | M2 parity failures | Golden fixtures; live smoke tests only with approved test accounts |
 | 9router and go-router diverge | Migration errors | Parity harness; dual-run; normalized comparisons |
 | Performance targets are wrong | Rework | M1 benchmark first; targets revised with evidence |
