@@ -90,7 +90,7 @@ func TestOperatorXAIOAuthStartup(t *testing.T) {
 			if tc.edit != nil {
 				tc.edit(&o)
 			}
-			s, cleanup, err := prepareProviderChat(tc.addr, "", "", "", "", tc.apiModels, "", "", journal, nil, openCodeGoFlags{}, &o)
+			s, cleanup, err := prepareProviderChat(tc.addr, "", "", "", "", tc.apiModels, "", "", journal, nil, openCodeGoFlags{}, &o, false)
 			if err == nil || s != nil || cleanup != nil {
 				t.Fatal("invalid composition did not fail closed")
 			}
@@ -98,7 +98,7 @@ func TestOperatorXAIOAuthStartup(t *testing.T) {
 	}
 	t.Run("no generic proxy", func(t *testing.T) {
 		t.Setenv("GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL", "https://fixture.invalid")
-		s, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, &operator)
+		s, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, &operator, false)
 		if err == nil || s != nil || cleanup != nil {
 			t.Fatal("native OAuth with generic strict proxy accepted")
 		}
@@ -106,10 +106,10 @@ func TestOperatorXAIOAuthStartup(t *testing.T) {
 
 	// A static credential alone cannot select either mode; when static mode
 	// is explicitly configured it still lists its own models without OAuth.
-	if s, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, nil); err == nil || s != nil || cleanup != nil {
+	if s, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, nil, false); err == nil || s != nil || cleanup != nil {
 		t.Fatal("an ambient key enabled native OAuth")
 	}
-	static, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "grok-3", "", "", journal, nil, openCodeGoFlags{}, nil)
+	static, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "grok-3", "", "", journal, nil, openCodeGoFlags{}, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestOperatorXAIOAuthStartup(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"xai/grok-3"`) || strings.Contains(w.Body.String(), "grok-4") {
 		t.Fatal("API-key catalog changed")
 	}
-	srv, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, &operator)
+	srv, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, &operator, false)
 	if err != nil {
 		t.Fatal(err)
 	}

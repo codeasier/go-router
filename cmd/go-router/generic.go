@@ -15,8 +15,8 @@ type openCodeGoFlags struct {
 	models, connectionID string
 }
 
-func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth) (*server.Server, func(), error) {
-	routes, cleanup, err := openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir, headersJSON, openCode, xaiOAuth)
+func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool) (*server.Server, func(), error) {
+	routes, cleanup, err := openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir, headersJSON, openCode, xaiOAuth, xaiResponses)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -28,9 +28,12 @@ func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, regio
 	return srv, cleanup, nil
 }
 
-func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth) (http.Handler, func(), error) {
+func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool) (http.Handler, func(), error) {
 	generic := provider != "" || models != "" || base != ""
 	native := volce != "" || xai != "" || xiaomi != "" || openCode.models != "" || xaiOAuth != nil
+	if xaiResponses && (xai == "" || xaiOAuth != nil) {
+		return nil, nil, errors.New("xAI Responses requires a static xAI Chat connection")
+	}
 	if xaiOAuth != nil && xai != "" {
 		return nil, nil, errors.New("xAI API-key and OAuth modes cannot share the same namespace")
 	}
@@ -86,7 +89,11 @@ func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir st
 			connections = append(connections, singlepilot.Volce(strings.Split(volce, ","), os.Getenv("GO_ROUTER_VOLCE_CHAT_KEY")))
 		}
 		if xai != "" {
-			connections = append(connections, singlepilot.XAI(strings.Split(xai, ","), os.Getenv("GO_ROUTER_XAI_CHAT_KEY")))
+			constructor := singlepilot.XAI
+			if xaiResponses {
+				constructor = singlepilot.XAIWithResponses
+			}
+			connections = append(connections, constructor(strings.Split(xai, ","), os.Getenv("GO_ROUTER_XAI_CHAT_KEY")))
 		}
 		if xiaomi != "" {
 			c, err := singlepilot.Xiaomi(strings.Split(xiaomi, ","), region, os.Getenv("GO_ROUTER_XIAOMI_CHAT_KEY"))

@@ -110,7 +110,7 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *genericChatFlags) 
 			cleanup()
 			return nil, nil, errors.New("Chat and Embeddings require separate journals")
 		}
-		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, "", "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil)
+		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, "", "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil, false)
 		if err != nil {
 			cleanup()
 			return nil, nil, err
