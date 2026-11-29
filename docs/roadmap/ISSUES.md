@@ -29,7 +29,7 @@ The #23 title is retained as recorded in this snapshot. In the current roadmap, 
 | [#19](https://github.com/codeasier/go-router/issues/19) | M4 — Phase 2 data plane | M4.1: browser automation ADR and isolation (historical; not a migration gate) | `kind:adr`, `area:browser`, `priority:p1` |
 | [#20](https://github.com/codeasier/go-router/issues/20) | M4 — Phase 2 data plane | M4.2: DeepSeek Web (not planned for migration) | `kind:feature`, `area:browser`, `area:provider`, `priority:p1` |
 | [#21](https://github.com/codeasier/go-router/issues/21) | M4 — Phase 2 data plane | M4.3: custom embeddings and image/media endpoints | `kind:feature`, `area:provider`, `priority:p2` |
-| [#22](https://github.com/codeasier/go-router/issues/22) | M4 — Phase 2 data plane | M4.4: browser/download fault injection and parity | `kind:test`, `area:browser`, `priority:p2` |
+| [#22](https://github.com/codeasier/go-router/issues/22) | M4 — Phase 2 data plane | M4.4: media/download fault injection and parity (current scope; browser cases excluded) | `kind:test`, `priority:p2`; historical label: `area:browser` |
 | [#23](https://github.com/codeasier/go-router/issues/23) | M5 — Dashboard, parity, and release | M5.1: dashboard ADR and MVP | `kind:adr`, `kind:feature`, `area:admin`, `priority:p2` |
 | [#24](https://github.com/codeasier/go-router/issues/24) | M5 — Dashboard, parity, and release | M5.2: full parity suite against 9router | `kind:test`, `area:core`, `priority:p0` |
 | [#25](https://github.com/codeasier/go-router/issues/25) | M5 — Dashboard, parity, and release | M5.3: 7-day soak and load test | `kind:test`, `kind:benchmark`, `area:core`, `priority:p0` |
