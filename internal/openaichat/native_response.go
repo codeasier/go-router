@@ -20,6 +20,7 @@ const nativeUsageBuffer = 2000
 const nativeTerminalFrame = "data: [DONE]\n\n"
 
 type nativeChatResponse struct {
+	openCodeGo                              bool
 	promptTokens, contentUnits, outputBytes int
 	toolIDs                                 map[any]string
 	usage                                   map[string]any
@@ -96,10 +97,23 @@ func jsonUnits(v any) int {
 	return 4
 }
 
-func (n *nativeChatResponse) clientJSON(raw []byte, stream bool) ([]byte, error) {
+func (n *nativeChatResponse) clientJSON(raw []byte, stream, defaultObject bool) ([]byte, error) {
 	var doc map[string]any
 	if !utf8.Valid(raw) || !schemaScalarEscapes(raw) || !decodeNative(raw, &doc) || doc == nil {
 		return nil, ErrInvalidResponse
+	}
+	// The lane-specific parser has already validated the supplied discriminator
+	// or an otherwise valid payload on which this default is allowed.
+	if n.openCodeGo {
+		kind := "chat.completion"
+		if stream {
+			kind = "chat.completion.chunk"
+		}
+		if defaultObject {
+			doc["object"] = kind
+		} else if doc["object"] != kind {
+			return nil, ErrInvalidResponse
+		}
 	}
 	cs, ok := doc["choices"].([]any)
 	if !ok {

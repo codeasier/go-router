@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strings"
 	"unicode"
@@ -21,7 +22,12 @@ const OpenCodeGoChatBaseURL = "https://opencode.ai/inference/go/openai/v1"
 // headers. Resolved is a conversation identity selected by the caller's
 // session resolver. ClientTool is a detected tool name (empty means generic).
 // Neither a provider key nor a common model/provider ID is a conversation ID.
-type OpenCodeGoSession struct{ Native, Resolved, ClientTool string }
+type OpenCodeGoSession struct {
+	Native, Resolved, ClientTool string
+	// Exact qualified seed produced by the resolver, never inferred from a
+	// caller-supplied prefix. Binding it to Resolved guards subsequent edits.
+	qualifiedSeed string
+}
 
 func (OpenCodeGoSession) String() string     { return "OpenCode Go session (redacted)" }
 func (v OpenCodeGoSession) GoString() string { return v.String() }
@@ -60,7 +66,13 @@ func (s OpenCodeGoSession) headerValue() (string, error) {
 		return native, nil
 	}
 	seed := strings.TrimSpace(s.Resolved)
-	if seed == "" || len(seed) > 1024 || !utf8.ValidString(seed) || len(utf16.Encode([]rune(seed))) > 256 ||
+	source := seed
+	if s.qualifiedSeed != "" && s.qualifiedSeed == seed {
+		// For resolver-added namespaces the reference limits the original ID,
+		// but hashes the entire qualified seed (including the namespace).
+		_, source, _ = strings.Cut(seed, ":")
+	}
+	if source == "" || len(source) > 1024 || !utf8.ValidString(seed) || len(utf16.Encode([]rune(source))) > 256 ||
 		strings.ContainsFunc(seed, unicode.IsControl) || len(s.ClientTool) > 128 || !utf8.ValidString(s.ClientTool) || strings.ContainsFunc(s.ClientTool, unicode.IsControl) {
 		return "", ErrRequest
 	}
@@ -72,31 +84,82 @@ func (s OpenCodeGoSession) headerValue() (string, error) {
 	return "ses_" + hex.EncodeToString(sum[:16]), nil
 }
 
-// PrepareOpenCodeGoChat implements the native Chat executor boundary only,
-// not the facade's tool detection, session discovery or protocol translation.
+// PrepareOpenCodeGoChat prepares native OpenAI Chat only. The caller supplies
+// a session resolved from this request and its selected connection.
 func PrepareOpenCodeGoChat(model string, source []byte, accept string, session OpenCodeGoSession) (*OpenCodeGoChatRequest, error) {
-	if !OpenCodeGoChatModel(model) {
+	input, err := parseRequest(source)
+	if err != nil {
+		return nil, err
+	}
+	return PrepareOpenCodeGoParsed(model, input, []string{accept}, session)
+}
+
+// PrepareOpenCodeGoParsed deliberately returns a session-bound request, not
+// just *Prepared: only the wrapper attaches the selected session on dispatch.
+func PrepareOpenCodeGoParsed(model string, input *ParsedRequest, accept []string, session OpenCodeGoSession) (*OpenCodeGoChatRequest, error) {
+	if !OpenCodeGoChatModel(model) || input == nil || input.fields == nil {
 		return nil, ErrRequest
 	}
 	sid, err := session.headerValue()
 	if err != nil {
 		return nil, err
 	}
-	input, err := parseRequest(source)
-	if err != nil {
+
+	// Never modify the input used for session resolution or another candidate.
+	fields := maps.Clone(input.fields)
+	// These exact top-level keys are translator bookkeeping, not provider
+	// extensions. Remove them before estimation and dispatch on this lane only.
+	delete(fields, "_toolNameMap")
+	delete(fields, "_customToolNames")
+	// The translator's same-format normalization and explicit default-executor
+	// stream_options removal happen at different stages. Keep that distinction:
+	// the display estimator can still see a field that the executor strips.
+	input.normalization.apply(fields, true)
+	if err = stripOpenCodeGoMedia(model, fields); err != nil {
 		return nil, err
 	}
-	fields := input.fields
+	if err = applyGenericChatToolCorrelation(fields); err != nil {
+		return nil, err
+	}
+	if err = normalizeOpenCodeGoThinking(model, fields); err != nil {
+		return nil, err
+	}
+	if err = completeNativeChatFilter(fields); err != nil {
+		return nil, err
+	}
+	if session.ClientTool == "claude" {
+		if err = filterOpenCodeClaudeToolEquivalents(fields); err != nil {
+			return nil, err
+		}
+	}
+	if strings.HasPrefix(model, "deepseek") {
+		if err = dedupeVolceToolNames(fields); err != nil {
+			return nil, err
+		}
+	}
 	fields["model"], _ = json.Marshal(model)
-	p := &Prepared{endpoint: OpenCodeGoChatBaseURL + "/chat/completions", stream: input.stream != nil && *input.stream}
-	// Pinned OpenCodeGoExecutor delegates super.transformRequest(model, body)
-	// without passing stream. Only an explicit body stream:true keeps options.
-	if !p.stream {
+	explicitTrue := input.stream != nil && *input.stream
+	p := &Prepared{endpoint: OpenCodeGoChatBaseURL + "/chat/completions", stream: explicitTrue, openCodeGo: true}
+	if input.stream == nil {
+		value := strings.Join(accept, ",")
+		p.stream = session.ClientTool != "deepseek-tui" && (!strings.Contains(value, "application/json") || strings.Contains(value, "text/event-stream"))
+	}
+	// When DefaultExecutor drops stream_options it shallow-copies the object;
+	// in the other case its unsupported-param deletion affects the shared body.
+	droppedOptions := !explicitTrue && fields["stream_options"] != nil
+	estimateFields := maps.Clone(fields)
+	if !droppedOptions && strings.HasPrefix(model, "deepseek") {
+		delete(estimateFields, "response_format")
+	}
+	if droppedOptions {
 		delete(fields, "stream_options")
 	}
-	if fields["stream"] == nil {
-		p.stream = session.ClientTool != "deepseek-tui" && (!strings.Contains(accept, "application/json") || strings.Contains(accept, "text/event-stream"))
+	estJSON, err := json.Marshal(estimateFields)
+	var estBody any
+	if err != nil || !decodeNative(estJSON, &estBody) {
+		return nil, ErrRequest
 	}
+	p.nativePromptEstimate = (jsonUnits(estBody) + 3) / 4
 	kimi := strings.HasPrefix(model, "kimi-")
 	deepseek := strings.HasPrefix(model, "deepseek")
 	if deepseek {

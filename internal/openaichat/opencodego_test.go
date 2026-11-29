@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// Golden wire data obtained offline with OpenCodeGoExecutor at 39a793a;
+// Golden wire data obtained offline with native handleChatCore and OpenCodeGoExecutor at 39a793a;
 // native models/payloads, API key and seed below are synthetic fixtures.
 func TestOpenCodeGoGoldenWires(t *testing.T) {
 	for _, tc := range []struct {
@@ -21,7 +21,7 @@ func TestOpenCodeGoGoldenWires(t *testing.T) {
 		{"deepseek-v4-flash", `{"model":"client","response_format":{"type":"json_object"},"messages":[{"role":"assistant","content":"x"}],"stream_options":{"include_usage":true}}`,
 			`{"model":"deepseek-v4-flash","messages":[{"role":"assistant","content":"x","reasoning_content":" "}]}`, true},
 		{"kimi-k3", `{"model":"client","temperature":0.2,"messages":[{"role":"assistant","content":"x","tool_calls":[{}]}],"stream":true,"stream_options":{"include_usage":true}}`,
-			`{"model":"kimi-k3","temperature":0.2,"messages":[{"role":"assistant","content":"x","tool_calls":[{}],"reasoning_content":" "}],"stream":true,"stream_options":{"include_usage":true}}`, true},
+			`{"model":"kimi-k3","temperature":0.2,"messages":[{"role":"assistant","content":"x","tool_calls":[{"id":"call_msg0_tc0","type":"function"}],"reasoning_content":" "}],"stream":true,"stream_options":{"include_usage":true}}`, true},
 		{"glm-5.3", `{"model":"client","stream":false,"response_format":{"type":"json_object"},"stream_options":{"include_usage":true}}`,
 			`{"model":"glm-5.3","stream":false,"response_format":{"type":"json_object"}}`, false},
 	} {
@@ -101,8 +101,8 @@ func TestOpenCodeGoMessageScopes(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got struct{ Messages []map[string]json.RawMessage }
-	if json.Unmarshal(p.body, &got) != nil || len(got.Messages) != 3 || p.stream ||
-		got.Messages[0]["reasoning_content"] != nil || string(got.Messages[1]["reasoning_content"]) != `"keep"` || got.Messages[2]["reasoning_content"] != nil {
+	if json.Unmarshal(p.body, &got) != nil || len(got.Messages) != 4 || p.stream ||
+		got.Messages[0]["reasoning_content"] != nil || string(got.Messages[1]["reasoning_content"]) != `"keep"` || string(got.Messages[2]["role"]) != `"tool"` || string(got.Messages[2]["tool_call_id"]) != `"call_msg1_tc0"` || got.Messages[3]["reasoning_content"] != nil {
 		t.Fatal("incorrect Kimi replayed-message scope")
 	}
 }

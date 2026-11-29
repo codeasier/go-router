@@ -31,6 +31,8 @@ func main() {
 	xaiModels := flag.String("xai-chat-models", "", "enable xAI API-key native Chat with these comma-separated models")
 	xiaomiModels := flag.String("xiaomi-chat-models", "", "enable Xiaomi Token Plan native Chat with these comma-separated models")
 	xiaomiRegion := flag.String("xiaomi-chat-region", "", "Xiaomi Token Plan region: sgp (default), cn or ams")
+	openCodeModels := flag.String("opencode-go-chat-models", "", "enable OpenCode Go API-key native Chat with these comma-separated models")
+	openCodeConnection := flag.String("opencode-go-chat-connection", "", "stable, nonsecret operator connection ID for OpenCode Go Chat")
 	initJournal := flag.String("init-synthetic-journal", "", "exclusively initialize a journal in an existing absolute private directory and exit")
 	initChatJournal := flag.String("init-generic-chat-journal", "", "exclusively initialize a generic Chat journal and exit")
 	showVersion := flag.Bool("version", false, "print version and exit")
@@ -58,6 +60,18 @@ func main() {
 		return
 	}
 
+	// An explicitly empty native flag is a configuration error, not permission
+	// to silently start the default empty server.
+	emptyOpenCodeFlag := false
+	flag.Visit(func(f *flag.Flag) {
+		if (f.Name == "opencode-go-chat-models" || f.Name == "opencode-go-chat-connection") && f.Value.String() == "" {
+			emptyOpenCodeFlag = true
+		}
+	})
+	if emptyOpenCodeFlag {
+		logger.Error("explicit OpenCode Go Chat flags must be nonempty")
+		os.Exit(1)
+	}
 	var key string
 	if *adminAddr != "" {
 		key = os.Getenv("GO_ROUTER_MANAGEMENT_KEY")
@@ -73,7 +87,7 @@ func main() {
 		logger.Error("generic Chat outbound headers require the generic Chat pilot")
 		os.Exit(1)
 	}
-	if genericEnabled || *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *xiaomiRegion != "" || *genericJournal != "" {
+	if genericEnabled || *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *xiaomiRegion != "" || *openCodeModels != "" || *openCodeConnection != "" || *genericJournal != "" {
 		var headersJSON *string
 		if headersConfigured {
 			headersJSON = &headers
@@ -82,7 +96,7 @@ func main() {
 			logger.Error("provider Chat cannot be combined with synthetic, node configuration or management modes")
 			os.Exit(1)
 		}
-		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON)
+		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection})
 		if err != nil {
 			logger.Error("invalid provider Chat configuration", "err", err)
 			os.Exit(1)

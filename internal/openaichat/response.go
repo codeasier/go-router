@@ -84,7 +84,7 @@ func (p *Prepared) DecodeMedia(ctx context.Context, response *http.Response, emi
 	}
 	var projection *nativeChatResponse
 	if p.nativePromptEstimate > 0 {
-		projection = &nativeChatResponse{promptTokens: p.nativePromptEstimate}
+		projection = &nativeChatResponse{promptTokens: p.nativePromptEstimate, openCodeGo: p.openCodeGo}
 	}
 	var usage *Usage
 	if media == "text/event-stream" {
@@ -100,6 +100,13 @@ func (p *Prepared) DecodeMedia(ctx context.Context, response *http.Response, emi
 	return out, nil
 }
 
+func (n *nativeChatResponse) parsePayload(body []byte, kind string) (chatwire.Payload, bool) {
+	if n != nil && n.openCodeGo {
+		return chatwire.ParsePayloadWithDefaultObject(body, kind)
+	}
+	return chatwire.ParsePayload(body, kind)
+}
+
 func decodeJSON(ctx context.Context, reader io.Reader, emit func([]byte) error, projection *nativeChatResponse) (*Usage, error) {
 	body, err := io.ReadAll(io.LimitReader(reader, maxResponse+1))
 	if ctx.Err() != nil {
@@ -108,7 +115,7 @@ func decodeJSON(ctx context.Context, reader io.Reader, emit func([]byte) error, 
 	if err != nil || len(body) > maxResponse {
 		return nil, ErrInvalidResponse
 	}
-	p, valid := chatwire.ParsePayload(body, "chat.completion")
+	p, valid := projection.parsePayload(body, "chat.completion")
 	if !valid && errorPayload(body) {
 		return nil, ErrUpstreamError
 	}
@@ -117,7 +124,7 @@ func decodeJSON(ctx context.Context, reader io.Reader, emit func([]byte) error, 
 	}
 	usage := originalUsage(p, projection)
 	if projection != nil {
-		body, err = projection.clientJSON(body, false)
+		body, err = projection.clientJSON(body, false, p.Object == "")
 		if err != nil {
 			return nil, err
 		}
@@ -161,7 +168,7 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 				event.Raw = []byte(nativeTerminalFrame)
 			}
 		} else {
-			p, valid := chatwire.ParsePayload(event.Data, "chat.completion.chunk")
+			p, valid := projection.parsePayload(event.Data, "chat.completion.chunk")
 			if !valid && errorPayload(event.Data) {
 				return nil, ErrUpstreamError
 			}
@@ -181,7 +188,7 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 				usage = originalUsage(p, projection)
 			}
 			if projection != nil {
-				data, err := projection.clientJSON(event.Data, true)
+				data, err := projection.clientJSON(event.Data, true, p.Object == "")
 				if err != nil {
 					return nil, err
 				}

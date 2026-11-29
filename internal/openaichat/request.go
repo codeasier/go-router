@@ -93,7 +93,8 @@ type Prepared struct {
 	body              []byte
 	stream            bool
 	allowImplicitJSON bool
-	// Nonzero only for xAI/Xiaomi native Chat. A display estimate based on the
+	openCodeGo        bool
+	// Nonzero only for the native Chat response projector. A display estimate based on the
 	// normalized request; never accounting.
 	nativePromptEstimate int
 }

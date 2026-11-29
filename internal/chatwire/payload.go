@@ -25,9 +25,53 @@ type Payload struct {
 }
 
 func ParsePayload(b []byte, kind string) (Payload, bool) {
+	return parsePayload(b, kind, false)
+}
+
+// ParsePayloadWithDefaultObject also accepts a missing or empty discriminator
+// on an otherwise recognizable native Chat response. Other lanes stay strict.
+// Do not reserialize the input: duplicate usage fields must remain observable.
+func ParsePayloadWithDefaultObject(b []byte, kind string) (Payload, bool) {
+	return parsePayload(b, kind, true)
+}
+
+func parsePayload(b []byte, kind string, allowDefault bool) (Payload, bool) {
 	var p Payload
-	if json.Unmarshal(b, &p) != nil || p.Object != kind || p.Choices == nil || p.Error != nil {
+	if json.Unmarshal(b, &p) != nil || p.Choices == nil || p.Error != nil {
 		return Payload{}, false
+	}
+	var nativeFields map[string]json.RawMessage
+	if allowDefault {
+		var unique bool
+		nativeFields, unique = scanUniqueJSONFields(b, true, "object", "choices")
+		if !unique || nativeFields["choices"] == nil {
+			return Payload{}, false
+		}
+	}
+	if p.Object != kind {
+		if !allowDefault || p.Object != "" ||
+			(nativeFields["object"] != nil && !bytes.Equal(nativeFields["object"], []byte(`""`))) {
+			return Payload{}, false
+		}
+		// No salvage of unknown envelopes, null or an error response. JSON
+		// needs real messages; SSE needs deltas or an actual usage-only frame.
+		part := "message"
+		if kind == "chat.completion.chunk" {
+			part = "delta"
+		} else if kind != "chat.completion" {
+			return Payload{}, false
+		}
+		if len(p.Choices) == 0 && (part != "delta" || len(p.Usage) == 0 || p.Usage[0] != '{') {
+			return Payload{}, false
+		}
+		for _, choice := range p.Choices {
+			var c map[string]json.RawMessage
+			if json.Unmarshal(choice, &c) != nil || len(c[part]) == 0 || c[part][0] != '{' {
+				return Payload{}, false
+			}
+		}
+		// Preserve the original empty Object so the projector knows that this
+		// particular envelope passed the stricter fallback validation.
 	}
 	for _, choice := range p.Choices {
 		if len(choice) == 0 || choice[0] != '{' {
@@ -44,6 +88,13 @@ func ParsePayload(b []byte, kind string) (Payload, bool) {
 // keys and aliases folded by encoding/json. Other upstream extension fields
 // are not interpreted. The JSON was already bounded by the HTTP relay.
 func uniqueJSONFields(raw []byte, wanted ...string) (map[string]json.RawMessage, bool) {
+	return scanUniqueJSONFields(raw, false, wanted...)
+}
+
+// canonicalKeys is used by the OpenCode Go response adapter. Do not let
+// encoding/json's last-wins or key folding make discriminator validation
+// depend on member order. The other lane and usage contracts stay unchanged.
+func scanUniqueJSONFields(raw []byte, canonicalKeys bool, wanted ...string) (map[string]json.RawMessage, bool) {
 	fields := make(map[string]json.RawMessage, len(wanted))
 	d := json.NewDecoder(bytes.NewReader(raw))
 	start, err := d.Token()
@@ -62,6 +113,9 @@ func uniqueJSONFields(raw []byte, wanted ...string) (map[string]json.RawMessage,
 		}
 		for _, name := range wanted {
 			if strings.EqualFold(key, name) {
+				if canonicalKeys && key != name {
+					return nil, false
+				}
 				if _, exists := fields[name]; exists {
 					return nil, false
 				}
