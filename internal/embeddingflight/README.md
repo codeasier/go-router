@@ -1,9 +1,8 @@
 # One isolated custom embedding request
 
-Nothing in the production router imports this package. Its constructor prepares
-one exact public model on one operator-selected custom node; it adds neither a
-global route nor a configuration/credential source. Do not point this test
-slice at a real service.
+The [single-instance Embeddings mode](../../docs/custom-embeddings.md) explicitly
+mounts this handler for one model on one operator-selected custom node. It is
+not enabled by default. The constructor has no credential source of its own.
 
 * `POST /v1/embeddings` with a JSON object is the only ingress. Resolve the
   exact case-sensitive `provider/model` and send its configured upstream model.
@@ -43,5 +42,5 @@ usage. Interrupted upstream bodies are tested for both timeout and cancellation.
 
 No live provider was contacted. This is the static-key, one-attempt **subset**,
 not full 9router equivalence: no implicit OpenAI default, provider refresh,
-operator-custom headers, fallback pool, native media, usage ledger, runtime
-registration or external acceptance. These tests do not close issue #21.
+operator-custom headers, fallback pool, native media, usage ledger or external
+acceptance. These tests do not close issue #21.
