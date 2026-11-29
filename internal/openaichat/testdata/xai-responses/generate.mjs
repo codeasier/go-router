@@ -15,6 +15,10 @@ const src='openai-responses', dst='openai',provider='xai',model='grok-4.7';
 const credentials={apiKey:'fixture-only-key'};
 const route=resolveChatRouting({provider,model,sourceFormat:src,credentials});
 assert.equal(route.targetFormat,dst);assert.equal(route.useTransport,null);
+const functionTool={type:'function',name:'weather',description:'Local fixture',strict:true,parameters:{type:'object',properties:{city:{type:'string',description:'Name'}},required:['city'],additionalProperties:false}};
+const args='{"city":"杭州"}', call={type:'function_call',id:'fc_call_a',call_id:'call_a',name:'weather',arguments:args}, result={type:'function_call_output',call_id:'call_a',output:'sun'};
+const tools=[functionTool];
+const calls=[{id:'call_a',type:'function',function:{name:'weather',arguments:args}}];
 const requests=[];
 for(const [accept,extras] of [
  ['application/json',{input:'Hello 世界',stream:false}],
@@ -22,7 +26,13 @@ for(const [accept,extras] of [
  ['application/json',{input:[{role:'developer',content:'be brief'},{type:'message',role:'user',content:[{type:'input_text',text:'hi'}]}]}],
  ['', {input:'    ',stream:true}],
  ['application/json',{input:[{role:'user',content:'hello'},{role:'assistant',content:[{type:'output_text',text:'hi'}]},{role:'user',content:'again'}],stream:false}],
- ['application/json',{input:[],stream:false}]
+ ['application/json',{input:[],stream:false}],
+ ['application/json',{input:'weather?',tools,tool_choice:'auto',stream:false}],
+ ['text/event-stream',{input:'weather?',tools,tool_choice:'required',stream:true}],
+ ['application/json',{input:[{role:'user',content:'weather?'},call,result],tools,tool_choice:'none',stream:false}],
+ ['application/json',{input:[call,result,{role:'user',content:'again?'}, {...call,id:'fc_call_b',call_id:'call_b'}, {...result,call_id:'call_b',output:''}],stream:false}],
+ ['application/json',{input:'ping',tools:[{type:'function',name:'ping'}],stream:false}],
+ ['application/json',{input:'ping',tools:[{type:'function',name:'ping',parameters:{type:'object'}}],stream:false}]
 ]){
  const input={model:provider+'/'+model,...extras};
  const stream=extras.stream??(!accept.includes('application/json') || accept.includes('text/event-stream'));
@@ -40,11 +50,13 @@ for(const [text,extra,finish,usage] of [
  ['answer',{},'stop',{prompt_tokens:7,completion_tokens:3,total_tokens:10}],
  ['answer',{reasoning_content:'summary'},'length',{}],
  ['',{},'stop',null],
+ [null,{tool_calls:calls},'tool_calls',{prompt_tokens:5,completion_tokens:3,total_tokens:8}],
+ ['Looking up',{tool_calls:calls},'tool_calls',null],
 ]){
  const input={id:'chatcmpl-fixture',created:1700000000,object:'chat.completion',model,choices:[{index:0,message:{role:'assistant',content:text,...extra},finish_reason:finish}],usage};
  const output=translateNonStreamingResponse(input,dst,src);
  output.usage=filterUsageForFormat(addBufferToUsage(output.usage),src);
- json.push({input,output});
+ json.push({input,output,...(extra.tool_calls?{declared:["weather"]}:{})});
 }
 const streams=[];
 for(const hasUsage of [false,true]){
@@ -54,5 +66,32 @@ for(const hasUsage of [false,true]){
  const state=initState(src);state.created=1700000000;state.targetFormat=dst;
  const events=chunks.flatMap(c=>translateResponse(dst,src,c,state));events.push(...translateResponse(dst,src,null,state));
  streams.push({chunks,events});
+}
+for (const split of [false,true]) {
+ const mk=(delta,finish_reason=null)=>({id:'chatcmpl-fixture',object:'chat.completion.chunk',model,choices:[{index:0,delta,finish_reason}]});
+ const chunks=[mk({role:'assistant'})];
+ if(split) {
+   chunks.push(mk({tool_calls:[{index:0,id:'call_a',type:'function',function:{arguments:''}}]}),
+     mk({tool_calls:[{index:0,function:{name:'weather',arguments:'{"city":'}}]}), mk({tool_calls:[{index:0,function:{arguments:'"杭州"}'}}]},'tool_calls'));
+ }else {
+   chunks.push(mk({tool_calls:[{index:0,...calls[0]}]}),mk({},'tool_calls'));
+   chunks.push({object:'chat.completion.chunk',choices:[],usage:{prompt_tokens:5,completion_tokens:3,total_tokens:8}});
+ }
+ const state=initState(src);state.created=1700000000;state.targetFormat=dst;
+ const events=chunks.flatMap(c=>translateResponse(dst,src,c,state));events.push(...translateResponse(dst,src,null,state));
+ streams.push({chunks,events,declared:['weather']});
+}
+// Each case introduces one explicit null at a position where the otherwise
+// identical baseline omitted that field (or supplied an empty argument).
+for (const [field, index] of [['id',2],['type',2],['name',3],['function',1],['arguments',1],['role',2]]) {
+ const {chunks}=structuredClone(streams[3]);
+ const delta=chunks[index].choices[0].delta, tool=delta.tool_calls[0];
+ if (field==='role') delta.role=null;
+ else if (field==='name'||field==='arguments') tool.function[field]=null;
+ else tool[field]=null;
+ const state=initState(src);state.created=1700000000;state.targetFormat=dst;
+ const events=chunks.flatMap(c=>translateResponse(dst,src,c,state));events.push(...translateResponse(dst,src,null,state));
+ assert.deepEqual(events,streams[3].events);
+ streams.push({name:'null-'+field,chunks,events_from:3,declared:['weather']});
 }
 console.log(JSON.stringify({requests,json,streams},null,2));

@@ -15,6 +15,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -28,6 +30,35 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 	const chunk = `{"id":"chatcmpl-sample","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":null}]}`
 	const stop = `{"id":"chatcmpl-sample","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`
 	const sensitive = "do-not-forward-remote-detail"
+	// These are captures from the pinned, non-networking reference generator.
+	var source struct {
+		Requests []struct{ Input, Body json.RawMessage }
+		JSON     []struct{ Input, Output json.RawMessage }
+		Streams  []struct {
+			Name       string
+			EventsFrom *int `json:"events_from"`
+			Chunks     []json.RawMessage
+			Events     []struct {
+				Event string
+				Data  json.RawMessage
+			}
+		}
+	}
+	fixture, err := os.ReadFile("../openaichat/testdata/xai-responses/reference.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(fixture, &source); err != nil {
+		t.Fatal(err)
+	}
+	if len(source.Requests) != 12 || len(source.JSON) != 5 || len(source.Streams) != 10 {
+		t.Fatal("unexpected fixture version")
+	}
+	sameWire := func(a, b []byte) bool {
+		var x, y any
+		return json.Unmarshal(a, &x) == nil && json.Unmarshal(b, &y) == nil && reflect.DeepEqual(x, y)
+	}
+	fhold, fcanceled := make(chan struct{}), make(chan struct{})
 	var calls atomic.Int32
 	records := make(chan attemptlog.Intent, 10)
 	hold, canceled := make(chan struct{}), make(chan struct{})
@@ -52,6 +83,17 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 		var in map[string]any
 		if json.Unmarshal(b, &in) != nil || in["model"] != "grok-4.7" || in["input"] != nil || in["messages"] == nil {
 			t.Error("untranslated wire body")
+		}
+		if n >= 9 && n <= 21 {
+			i := 7
+			if n == 9 || n == 12 {
+				i = 6
+			} else if n == 11 {
+				i = 8
+			}
+			if !sameWire(b, source.Requests[i].Body) {
+				t.Error("actual TLS request differs from pinned converter")
+			}
 		}
 		w.Header().Set("Set-Cookie", sensitive)
 		switch n {
@@ -87,6 +129,44 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 		case 8:
 			w.Header().Set("Content-Type", "application/json")
 			io.WriteString(w, strings.Repeat("x", (1<<20)+2))
+		case 9, 11, 12:
+			w.Header().Set("Content-Type", "application/json")
+			b := source.JSON[3].Input
+			if n == 11 {
+				b = source.JSON[0].Input
+			}
+			if n == 12 {
+				b = bytes.ReplaceAll(b, []byte("weather"), []byte("undeclared"))
+			}
+			w.Write(b)
+		case 10, 13, 14, 15, 16, 17, 18, 19, 20, 21:
+			w.Header().Set("Content-Type", "text/event-stream")
+			chunks := source.Streams[3].Chunks
+			if n == 13 || n == 14 {
+				chunks = chunks[:3]
+			} else if n >= 15 && n <= 20 {
+				chunks = source.Streams[4+n-15].Chunks
+			}
+			for _, c := range chunks {
+				var compact bytes.Buffer
+				if e := json.Compact(&compact, c); e != nil {
+					t.Error(e)
+					return
+				}
+				io.WriteString(w, "data: "+compact.String()+"\n\n")
+			}
+			if n == 14 {
+				w.(http.Flusher).Flush()
+				close(fhold)
+				select {
+				case <-r.Context().Done():
+					close(fcanceled)
+				case <-time.After(4 * time.Second):
+					t.Error("function stream not canceled")
+				}
+			} else if n != 21 {
+				io.WriteString(w, "data: [DONE]\n\n")
+			}
 		default:
 			t.Error("extra upstream POST")
 			w.WriteHeader(500)
@@ -183,7 +263,93 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 	check(valid+`"stream":false}`, 502, "invalid upstream", "")
 	check(valid+`"stream":false}`, 429, "rate limited", "")
 	check(valid+`"stream":false}`, 502, "invalid upstream", "")
-	if n := calls.Load(); n != 8 || len(records) != 0 {
+	// JSON's call ID and arguments are usable verbatim in a later, matched input
+	// turn. The local peer receives the corresponding Chat assistant/tool pair.
+	rr, e := submit(t.Context(), string(source.Requests[6].Input))
+	if e != nil {
+		t.Fatal(e)
+	}
+	b, e := io.ReadAll(rr.Body)
+	rr.Body.Close()
+	if e != nil || rr.StatusCode != 200 || !sameWire(b, source.JSON[3].Output) {
+		t.Fatal("wrong function JSON output")
+	}
+	check(string(source.Requests[7].Input), 200, "response.completed", "[DONE]")
+	check(string(source.Requests[8].Input), 200, "response", "function_call")
+	check(string(source.Requests[6].Input), 502, "invalid", "undeclared")
+	check(string(source.Requests[7].Input), 200, "response.function_call_arguments.delta", "response.completed")
+	fctx, fcancel := context.WithCancel(t.Context())
+	defer fcancel()
+	fr, e := submit(fctx, string(source.Requests[7].Input))
+	if e != nil {
+		t.Fatal(e)
+	}
+	select {
+	case <-fhold:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no function stream")
+	}
+	fcancel()
+	fr.Body.Close()
+	select {
+	case <-fcanceled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("did not cancel function stream")
+	}
+	for i, stream := range source.Streams[4:] {
+		t.Run(stream.Name, func(t *testing.T) {
+			if stream.EventsFrom == nil || *stream.EventsFrom < 0 || *stream.EventsFrom >= i+4 {
+				t.Fatal("invalid event reference")
+			}
+			wantEvents := source.Streams[*stream.EventsFrom].Events
+			if len(wantEvents) == 0 {
+				t.Fatal("missing event oracle")
+			}
+			resp, e := submit(t.Context(), string(source.Requests[7].Input))
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer resp.Body.Close()
+			body, e := io.ReadAll(resp.Body)
+			if e != nil || resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "text/event-stream" || resp.Header.Get("Set-Cookie") != "" {
+				t.Fatalf("invalid SSE transport: status=%d err=%v", resp.StatusCode, e)
+			}
+			var frames []string
+			if tail, ok := strings.CutSuffix(string(body), "\n\n"); ok {
+				frames = strings.Split(tail, "\n\n")
+			}
+			if len(frames) != len(wantEvents) {
+				t.Fatalf("got %d frames, expected %d", len(frames), len(wantEvents))
+			}
+			for i, ev := range wantEvents {
+				data, ok := strings.CutPrefix(frames[i], "event: "+ev.Event+"\ndata: ")
+				if !ok {
+					t.Fatalf("event %d: expected %s", i, ev.Event)
+				}
+				got, want := []byte(data), []byte(ev.Data)
+				// The production clock is not a fixture clock; compare the
+				// otherwise exact event projection, including sequence/order.
+				var fields map[string]json.RawMessage
+				if json.Unmarshal(got, &fields) == nil && fields["response"] != nil {
+					var snapshot map[string]json.RawMessage
+					if json.Unmarshal(fields["response"], &snapshot) == nil {
+						var observed int64
+						if json.Unmarshal(snapshot["created_at"], &observed) != nil || observed <= 0 {
+							t.Fatal("missing created_at")
+						}
+						snapshot["created_at"] = json.RawMessage("1700000000")
+						fields["response"], _ = json.Marshal(snapshot)
+						got, _ = json.Marshal(fields)
+					}
+				}
+				if !sameWire(got, want) {
+					t.Fatalf("different projection at %s #%d", ev.Event, i)
+				}
+			}
+		})
+	}
+	check(string(source.Requests[7].Input), 200, "response.function_call_arguments.done", "response.completed")
+	if n := calls.Load(); n != 21 || len(records) != 0 {
 		t.Fatalf("calls %d, leftover intents %d", n, len(records))
 	}
 }

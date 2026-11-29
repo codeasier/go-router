@@ -28,10 +28,16 @@ func TestXAIResponsesPinnedSource(t *testing.T) {
 			Input, Body                     json.RawMessage
 			URL, Method, Accept, WireAccept string
 		}
-		JSON    []struct{ Input, Output json.RawMessage }
+		JSON []struct {
+			Input, Output json.RawMessage
+			Declared      []string
+		}
 		Streams []struct {
-			Chunks []json.RawMessage
-			Events []struct {
+			Name       string
+			EventsFrom *int `json:"events_from"`
+			Declared   []string
+			Chunks     []json.RawMessage
+			Events     []struct {
 				Event string
 				Data  json.RawMessage
 			}
@@ -40,7 +46,7 @@ func TestXAIResponsesPinnedSource(t *testing.T) {
 	if err = json.Unmarshal(raw, &v); err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Requests) != 6 || len(v.JSON) != 3 || len(v.Streams) != 2 {
+	if len(v.Requests) != 12 || len(v.JSON) != 5 || len(v.Streams) != 10 {
 		t.Fatal("missing fixed-source vectors")
 	}
 	for i, c := range v.Requests {
@@ -70,7 +76,7 @@ func TestXAIResponsesPinnedSource(t *testing.T) {
 	}
 	for i, c := range v.JSON {
 		t.Run(fmt.Sprintf("json/%d", i), func(t *testing.T) {
-			b, e := responseJSON(c.Input, 1700000000)
+			b, e := responseJSON(c.Input, 1700000000, strings.Join(c.Declared, ""))
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -78,8 +84,21 @@ func TestXAIResponsesPinnedSource(t *testing.T) {
 		})
 	}
 	for i, c := range v.Streams {
-		t.Run(fmt.Sprintf("sse/%d", i), func(t *testing.T) {
-			s := textStream{created: 1700000000, budget: maxResponse}
+		name := c.Name
+		if name == "" {
+			name = fmt.Sprint(i)
+		}
+		t.Run("sse/"+name, func(t *testing.T) {
+			if c.EventsFrom != nil {
+				if j := *c.EventsFrom; j < 0 || j >= i || len(c.Events) != 0 {
+					t.Fatal("invalid event reference")
+				}
+				c.Events = v.Streams[*c.EventsFrom].Events
+			}
+			if len(c.Events) == 0 {
+				t.Fatal("missing event oracle")
+			}
+			s := textStream{created: 1700000000, budget: maxResponse, declared: strings.Join(c.Declared, "")}
 			j := 0
 			sink := func(frame []byte) error {
 				if j >= len(c.Events) {

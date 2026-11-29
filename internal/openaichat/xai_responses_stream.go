@@ -7,10 +7,12 @@ import (
 	"strings"
 )
 
-// Only text deltas are admitted. Retain bounded text to reproduce the reference
+// Admit text deltas or one declared ordinary function call, never mixed lanes. Retain bounded text to reproduce the reference
 // item.done and response.completed snapshots; a truncated stream never gets a
 // success terminal, even if we already relayed text.
 type textStream struct {
+	declared         string
+	call             *functionStream
 	fallbackID       int64
 	created          int64
 	seq, budget      int
@@ -66,6 +68,9 @@ func (s *textStream) consume(raw []byte, sink func([]byte) error) error {
 		if s.text.Len() > 0 {
 			r["output"] = []any{s.item(false)}
 		}
+		if s.call != nil {
+			r["output"] = []any{functionItem(s.call.id, s.call.name, s.call.finalArgs())}
+		}
 		if s.usage != nil {
 			r["usage"] = s.usage
 		}
@@ -100,7 +105,7 @@ func (s *textStream) consume(raw []byte, sink func([]byte) error) error {
 		return ErrInvalidResponse
 	}
 	d, ok := requestFields(c["delta"])
-	if !ok || !only(d, "role", "content", "refusal", "tool_calls", "reasoning_content", "reasoning") || !plainTextExtras(d) {
+	if !ok || !only(d, "role", "content", "refusal", "tool_calls", "reasoning_content", "reasoning") || !noRefusal(d) {
 		return ErrInvalidResponse
 	}
 	for _, k := range []string{"reasoning_content", "reasoning"} {
@@ -108,7 +113,7 @@ func (s *textStream) consume(raw []byte, sink func([]byte) error) error {
 			return ErrInvalidResponse
 		}
 	}
-	if v := d["role"]; v != nil {
+	if v := d["role"]; v != nil && (s.declared == "" || nonNullResponseDelta(v)) {
 		if role, ok := textValue(v); !ok || role != "assistant" {
 			return ErrInvalidResponse
 		}
@@ -121,12 +126,19 @@ func (s *textStream) consume(raw []byte, sink func([]byte) error) error {
 			return ErrInvalidResponse
 		}
 	}
+	call, ok := singleResponseCall(d["tool_calls"])
+	if !ok || (call != nil && (s.declared == "" || s.text.Len() > 0)) || ((s.call != nil || call != nil) && content != "") {
+		return ErrInvalidResponse
+	}
 	finish := ""
 	if v := c["finish_reason"]; v != nil && string(v) != "null" {
 		finish, ok = textValue(v)
-		if !ok || (finish != "stop" && finish != "length" && finish != "content_filter") {
+		if !ok || (finish != "stop" && finish != "length" && finish != "content_filter" && finish != "tool_calls") {
 			return ErrInvalidResponse
 		}
+	}
+	if finish != "" && (finish == "tool_calls") != (s.call != nil || call != nil) {
+		return ErrInvalidResponse
 	}
 	if !s.started {
 		id, _ := textValue(f["id"])
@@ -170,7 +182,17 @@ func (s *textStream) consume(raw []byte, sink func([]byte) error) error {
 			return err
 		}
 	}
+	if call != nil {
+		if err := s.functionDelta(call, sink); err != nil {
+			return err
+		}
+	}
 	if finish != "" {
+		if s.call != nil {
+			if err := s.closeFunction(sink); err != nil {
+				return err
+			}
+		}
 		s.stopped = true
 		if s.text.Len() > 0 {
 			p := offset()

@@ -36,7 +36,7 @@ curl http://127.0.0.1:20128/healthz
 ## Documentation
 
 - [Single-instance generic Chat pilot](docs/generic-chat-pilot.md)
-- [Single-instance xAI Responses text pilot](docs/xai-responses.md)
+- [Single-instance xAI Responses text and function-call pilot](docs/xai-responses.md)
 - [Run a single-instance custom Embeddings gateway](docs/custom-embeddings.md)
 - [Goals and success criteria](docs/GOALS.md)
 - [Architecture](docs/ARCHITECTURE.md)
