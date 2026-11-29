@@ -121,6 +121,14 @@ creates new calls. Unbounded/malformed inputs are outside this slice.
 
 For these two native Chat connections, the OpenAI-format message filter drops empty non-tool turns, removes unsupported content blocks and per-block signature/cache metadata, and translates supported hybrid tool definitions and choices. Native JSON schemas remain native. The scope is ordinary OpenAI Chat, not full 9router protocol translation, thinking overrides, account rotation, retry policies, or provider availability.
 
+For valid native xAI/Xiaomi Chat replies the gateway applies the pinned 9router
+client projection: it corrects a tool-call finish reason, keeps reasoning-only
+JSON, cleans empty streaming tool-call deltas, and displays buffered or
+estimated token counts on the reference paths. These client-facing numbers
+are **not usage accounting**. Upstream errors, size limits, explicit media
+selection, cancellation, and incomplete streams still fail closed. Generic
+and VolceAPI Chat retain their existing wire behavior.
+
 ## Offline acceptance
 
 ```sh

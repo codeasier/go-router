@@ -78,6 +78,17 @@ func uniqueJSONFields(raw []byte, wanted ...string) (map[string]json.RawMessage,
 	return fields, err == io.EOF
 }
 
+// UnestimatedUsage rejects ambiguous or upstream-estimated samples. This
+// stricter observation is used by adapters that display synthetic client
+// counts; ConfirmedUsage remains unchanged for the other protocol lanes.
+func (p Payload) UnestimatedUsage() *Usage {
+	fields, ok := uniqueJSONFields(p.Usage, "estimated")
+	if !ok || (fields["estimated"] != nil && !bytes.Equal(fields["estimated"], []byte("false"))) {
+		return nil
+	}
+	return p.ConfirmedUsage()
+}
+
 func (p Payload) ConfirmedUsage() *Usage {
 	if !p.uniqueUsage {
 		return nil

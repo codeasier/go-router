@@ -20,6 +20,10 @@ func completeNativeChatFilter(fields map[string]json.RawMessage) error {
 		if !ok {
 			return ErrRequest
 		}
+		// chatCore.stripContinuityFields: translator-private replay blobs must
+		// never reach a native upstream. Only message-level members are stripped.
+		delete(m, "encrypted_content")
+		delete(m, "reasoning_encrypted_content")
 		role, _ := m["role"].(string)
 		if role == "tool" || (role == "assistant" && nativeTruthy(m["tool_calls"])) {
 			cleaned = append(cleaned, m)

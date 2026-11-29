@@ -93,6 +93,9 @@ type Prepared struct {
 	body              []byte
 	stream            bool
 	allowImplicitJSON bool
+	// Nonzero only for xAI/Xiaomi native Chat. A display estimate based on the
+	// normalized request; never accounting.
+	nativePromptEstimate int
 }
 
 func (p *Prepared) String() string   { return "OpenAI-compatible prepared request (redacted)" }
