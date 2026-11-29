@@ -61,6 +61,11 @@ func NewConfigured(provider string, names []string, baseURL, key string, log jou
 	return connectionRoutes(log, transport, 30*time.Second, c)
 }
 
+const (
+	xiaomiProviderID     = "xiaomi-tokenplan"
+	xiaomiLegacyProvider = "xiaomi-tokenplan-cn"
+)
+
 // Connection is an immutable operator-defined Chat connection.
 type Connection struct {
 	id, key            string
@@ -68,6 +73,7 @@ type Connection struct {
 	xaiOAuth           *xaiOAuthBinding
 	xaiResponses       bool
 	models             []string
+	aliases            []string
 	headers            map[string]string
 	prepare            func(string, *openaichat.ParsedRequest, []string) (*openaichat.Prepared, error)
 }
@@ -92,7 +98,7 @@ func GenericConfigured(provider string, names []string, baseURL, key string, hea
 		}
 	}
 	switch strings.ToLower(provider) {
-	case "openrouter", "volceapi", "xai", "xiaomi-tokenplan", "xiaomi-tokenplan-cn", "opencode-go", "minimax-code":
+	case "openrouter", "volceapi", "xai", xiaomiProviderID, xiaomiLegacyProvider, "opencode-go", "minimax-code":
 		return Connection{}, errors.New("reserved provider ID")
 	}
 	adapter, err := openaichat.New(baseURL)
@@ -121,7 +127,8 @@ func Xiaomi(names []string, region, key string) (Connection, error) {
 	if region != "" && region != "sgp" && region != "cn" && region != "ams" {
 		return Connection{}, errors.New("invalid Xiaomi Chat region")
 	}
-	return Connection{id: "xiaomi-tokenplan", key: key, models: append([]string(nil), names...), prepare: func(model string, input *openaichat.ParsedRequest, accept []string) (*openaichat.Prepared, error) {
+	// The legacy suffix is a client model namespace, not a region override.
+	return Connection{id: xiaomiProviderID, aliases: []string{xiaomiLegacyProvider}, key: key, models: append([]string(nil), names...), prepare: func(model string, input *openaichat.ParsedRequest, accept []string) (*openaichat.Prepared, error) {
 		return openaichat.PrepareXiaomiParsed(region, model, input, accept)
 	}}, nil
 }
@@ -236,7 +243,7 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			}
 			models = append(models, catalog.ModelSpec{ID: name})
 		}
-		specs = append(specs, catalog.ProviderSpec{ID: c.id, Transport: "provider-chat", Models: models})
+		specs = append(specs, catalog.ProviderSpec{ID: c.id, Aliases: c.aliases, Transport: "provider-chat", Models: models})
 		byID[c.id] = c
 	}
 	registry, err := catalog.New(specs)
