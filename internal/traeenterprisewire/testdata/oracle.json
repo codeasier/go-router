@@ -1,0 +1,1582 @@
+{
+  "bodies": [
+    {
+      "model": "no-directory-match",
+      "reasoning": "auto",
+      "messages": [],
+      "tools": [],
+      "expected": {
+        "messages": [],
+        "model": "no-directory-match",
+        "config_name": "no-directory-match",
+        "function": "solo_work_lite",
+        "stream": true
+      }
+    },
+    {
+      "model": "blue",
+      "reasoning": "auto",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "test"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "hello"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "example",
+            "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+          }
+        }
+      ],
+      "expected": {
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "type": "text",
+                "text": "test"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "model": "alpha",
+        "config_name": "alpha",
+        "function": "solo_work_remote",
+        "stream": true,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "example",
+              "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "model": "no-directory-match",
+      "reasoning": "none",
+      "messages": [],
+      "tools": [],
+      "expected": {
+        "messages": [],
+        "model": "no-directory-match",
+        "config_name": "no-directory-match",
+        "function": "solo_work_lite",
+        "stream": true
+      }
+    },
+    {
+      "model": "blue",
+      "reasoning": "none",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "test"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "hello"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "example",
+            "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+          }
+        }
+      ],
+      "expected": {
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "type": "text",
+                "text": "test"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "model": "alpha",
+        "config_name": "alpha",
+        "function": "solo_work_remote",
+        "stream": true,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "example",
+              "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "model": "no-directory-match",
+      "reasoning": "",
+      "messages": [],
+      "tools": [],
+      "expected": {
+        "messages": [],
+        "model": "no-directory-match",
+        "config_name": "no-directory-match",
+        "function": "solo_work_lite",
+        "stream": true
+      }
+    },
+    {
+      "model": "blue",
+      "reasoning": "",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "test"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "hello"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "example",
+            "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+          }
+        }
+      ],
+      "expected": {
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "type": "text",
+                "text": "test"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "model": "alpha",
+        "config_name": "alpha",
+        "function": "solo_work_remote",
+        "stream": true,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "example",
+              "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "model": "no-directory-match",
+      "reasoning": "low",
+      "messages": [],
+      "tools": [],
+      "expected": {
+        "messages": [],
+        "model": "no-directory-match",
+        "config_name": "no-directory-match",
+        "function": "solo_work_lite",
+        "stream": true,
+        "reasoning_effort": "low"
+      }
+    },
+    {
+      "model": "blue",
+      "reasoning": "low",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "test"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "hello"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "example",
+            "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+          }
+        }
+      ],
+      "expected": {
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "type": "text",
+                "text": "test"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "model": "alpha",
+        "config_name": "alpha",
+        "function": "solo_work_remote",
+        "stream": true,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "example",
+              "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+            }
+          }
+        ],
+        "reasoning_effort": "low"
+      }
+    },
+    {
+      "model": "no-directory-match",
+      "reasoning": "high",
+      "messages": [],
+      "tools": [],
+      "expected": {
+        "messages": [],
+        "model": "no-directory-match",
+        "config_name": "no-directory-match",
+        "function": "solo_work_lite",
+        "stream": true,
+        "reasoning_effort": "high"
+      }
+    },
+    {
+      "model": "blue",
+      "reasoning": "high",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "test"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "hello"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "example",
+            "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+          }
+        }
+      ],
+      "expected": {
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "type": "text",
+                "text": "test"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "model": "alpha",
+        "config_name": "alpha",
+        "function": "solo_work_remote",
+        "stream": true,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "example",
+              "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+            }
+          }
+        ],
+        "reasoning_effort": "high"
+      }
+    },
+    {
+      "model": "no-directory-match",
+      "reasoning": "CUSTOM",
+      "messages": [],
+      "tools": [],
+      "expected": {
+        "messages": [],
+        "model": "no-directory-match",
+        "config_name": "no-directory-match",
+        "function": "solo_work_lite",
+        "stream": true,
+        "reasoning_effort": "CUSTOM"
+      }
+    },
+    {
+      "model": "blue",
+      "reasoning": "CUSTOM",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "test"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "hello"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "example",
+            "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+          }
+        }
+      ],
+      "expected": {
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "type": "text",
+                "text": "test"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "model": "alpha",
+        "config_name": "alpha",
+        "function": "solo_work_remote",
+        "stream": true,
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "example",
+              "parameters": "{\"type\":\"object\",\"properties\":{\"p\":{\"type\":\"string\"}},\"required\":[\"p\"]}"
+            }
+          }
+        ],
+        "reasoning_effort": "CUSTOM"
+      }
+    }
+  ],
+  "chat": "https://console.enterprise.trae.cn/api/agent/v3/llm_utils_chat",
+  "directory": "https://console.enterprise.trae.cn/api/ide/v1/get_detail_param",
+  "channels": [
+    "solo_work_remote",
+    "solo_work_lite",
+    "solo_agent_remote",
+    "chat_v3",
+    "solo_coder"
+  ],
+  "rows": [
+    [
+      {
+        "config_name": "alpha",
+        "display_config": {
+          "display_name": "Blue"
+        }
+      },
+      {
+        "config_name": "alias-only",
+        "display_config": {
+          "display_name": "BETA"
+        }
+      },
+      {
+        "config_name": "local",
+        "use_remote_service": false
+      },
+      {
+        "config_name": "bad",
+        "usage": "title"
+      },
+      {}
+    ],
+    [
+      {
+        "config_name": "alpha",
+        "display_config": {
+          "display_name": "later"
+        }
+      },
+      {
+        "config_name": "beta",
+        "usage": "custom_model",
+        "display_config": {
+          "display_name": "-"
+        }
+      },
+      {
+        "config_name": "ALPHA",
+        "usage": "chat_completion"
+      }
+    ],
+    [],
+    [
+      {
+        "config_name": "plain",
+        "display_config": {
+          "display_name": ""
+        }
+      }
+    ],
+    [
+      {
+        "config_name": "coder",
+        "usage": "chat_completion"
+      },
+      {
+        "config_name": "İ",
+        "display_config": {
+          "display_name": "Turkish"
+        }
+      },
+      {
+        "config_name": "ΑΣ",
+        "display_config": {
+          "display_name": "Greek"
+        }
+      },
+      {
+        "config_name": "sigma-medial",
+        "display_config": {
+          "display_name": "ΑΣ·Α"
+        }
+      },
+      {
+        "config_name": "sigma-final-mark",
+        "display_config": {
+          "display_name": "ΆΣ́"
+        }
+      }
+    ]
+  ],
+  "models": [
+    {
+      "id": "alpha",
+      "name": "Blue",
+      "function": "solo_work_remote"
+    },
+    {
+      "id": "alias-only",
+      "name": "BETA",
+      "function": "solo_work_remote"
+    },
+    {
+      "id": "beta",
+      "name": "beta",
+      "function": "solo_work_lite"
+    },
+    {
+      "id": "ALPHA",
+      "name": "ALPHA",
+      "function": "solo_work_lite"
+    },
+    {
+      "id": "plain",
+      "name": "plain",
+      "function": "chat_v3"
+    },
+    {
+      "id": "coder",
+      "name": "coder",
+      "function": "solo_coder"
+    },
+    {
+      "id": "İ",
+      "name": "Turkish",
+      "function": "solo_coder"
+    },
+    {
+      "id": "ΑΣ",
+      "name": "Greek",
+      "function": "solo_coder"
+    },
+    {
+      "id": "sigma-medial",
+      "name": "ΑΣ·Α",
+      "function": "solo_coder"
+    },
+    {
+      "id": "sigma-final-mark",
+      "name": "ΆΣ́",
+      "function": "solo_coder"
+    }
+  ],
+  "plans": [
+    {
+      "requested": "alpha",
+      "model": "alpha",
+      "config_name": "alpha",
+      "function": "solo_work_remote",
+      "stream": true
+    },
+    {
+      "requested": "  BLUE ",
+      "model": "alpha",
+      "config_name": "alpha",
+      "function": "solo_work_remote",
+      "stream": true
+    },
+    {
+      "requested": "beta",
+      "model": "beta",
+      "config_name": "beta",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "BETA",
+      "model": "beta",
+      "config_name": "beta",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "alias-only",
+      "model": "alias-only",
+      "config_name": "alias-only",
+      "function": "solo_work_remote",
+      "stream": true
+    },
+    {
+      "requested": "ALPHA",
+      "model": "alpha",
+      "config_name": "alpha",
+      "function": "solo_work_remote",
+      "stream": true
+    },
+    {
+      "requested": "later",
+      "model": "later",
+      "config_name": "later",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "missing",
+      "model": "missing",
+      "config_name": "missing",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "plain",
+      "model": "plain",
+      "config_name": "plain",
+      "function": "chat_v3",
+      "stream": true
+    },
+    {
+      "requested": "coder",
+      "model": "coder",
+      "config_name": "coder",
+      "function": "solo_coder",
+      "stream": true
+    },
+    {
+      "requested": "local",
+      "model": "local",
+      "config_name": "local",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "bad",
+      "model": "bad",
+      "config_name": "bad",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "",
+      "model": "glm-5.2",
+      "config_name": "glm-5.2",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "   ",
+      "model": "glm-5.2",
+      "config_name": "glm-5.2",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "﻿Blue﻿",
+      "model": "alpha",
+      "config_name": "alpha",
+      "function": "solo_work_remote",
+      "stream": true
+    },
+    {
+      "requested": "i",
+      "model": "i",
+      "config_name": "i",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "i̇",
+      "model": "İ",
+      "config_name": "İ",
+      "function": "solo_coder",
+      "stream": true
+    },
+    {
+      "requested": "İ",
+      "model": "İ",
+      "config_name": "İ",
+      "function": "solo_coder",
+      "stream": true
+    },
+    {
+      "requested": "ας",
+      "model": "ΑΣ",
+      "config_name": "ΑΣ",
+      "function": "solo_coder",
+      "stream": true
+    },
+    {
+      "requested": "ασ",
+      "model": "ασ",
+      "config_name": "ασ",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "ΑΣ",
+      "model": "ΑΣ",
+      "config_name": "ΑΣ",
+      "function": "solo_coder",
+      "stream": true
+    },
+    {
+      "requested": "ασ·α",
+      "model": "sigma-medial",
+      "config_name": "sigma-medial",
+      "function": "solo_coder",
+      "stream": true
+    },
+    {
+      "requested": "ας·α",
+      "model": "ας·α",
+      "config_name": "ας·α",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "άς́",
+      "model": "sigma-final-mark",
+      "config_name": "sigma-final-mark",
+      "function": "solo_coder",
+      "stream": true
+    },
+    {
+      "requested": "άσ́",
+      "model": "άσ́",
+      "config_name": "άσ́",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "σ",
+      "model": "σ",
+      "config_name": "σ",
+      "function": "solo_work_lite",
+      "stream": true
+    },
+    {
+      "requested": "ς",
+      "model": "ς",
+      "config_name": "ς",
+      "function": "solo_work_lite",
+      "stream": true
+    }
+  ],
+  "events": [
+    {
+      "name": "error",
+      "data": "{\"code\":4222,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 4222,
+        "status": 402
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4222}",
+      "result": {
+        "type": "error",
+        "code": 4222,
+        "status": 402
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4008,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 4008,
+        "status": 402
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4008}",
+      "result": {
+        "type": "error",
+        "code": 4008,
+        "status": 402
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4011,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 4011,
+        "status": 429
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4011}",
+      "result": {
+        "type": "error",
+        "code": 4011,
+        "status": 429
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4017,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 4017,
+        "status": 429
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4017}",
+      "result": {
+        "type": "error",
+        "code": 4017,
+        "status": 429
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":3004,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 3004,
+        "status": 429
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":3004}",
+      "result": {
+        "type": "error",
+        "code": 3004,
+        "status": 429
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":1005,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 1005,
+        "status": 400
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":1005}",
+      "result": {
+        "type": "error",
+        "code": 1005,
+        "status": 400
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4001,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 4001,
+        "status": 400
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4001}",
+      "result": {
+        "type": "error",
+        "code": 4001,
+        "status": 400
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4023,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 4023,
+        "status": 400
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4023}",
+      "result": {
+        "type": "error",
+        "code": 4023,
+        "status": 400
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4027,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 4027,
+        "status": 400
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4027}",
+      "result": {
+        "type": "error",
+        "code": 4027,
+        "status": 400
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":2001,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 2001,
+        "status": 503
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":2001}",
+      "result": {
+        "type": "error",
+        "code": 2001,
+        "status": 503
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":9999,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 9999,
+        "status": 502
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":9999}",
+      "result": {
+        "type": "error",
+        "code": 9999,
+        "status": 502
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4008.5,\"message\":\"do not forward\"}",
+      "result": {
+        "type": "error",
+        "code": 4008.5,
+        "status": 502
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4008.5}",
+      "result": {
+        "type": "error",
+        "code": 4008.5,
+        "status": 502
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4222}",
+      "result": {
+        "type": "error",
+        "code": 4222,
+        "status": 402
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4222,\"response\":null}",
+      "result": {
+        "type": "error",
+        "code": 4222,
+        "status": 402
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4222,\"tool_calls\":null}",
+      "result": {
+        "type": "error",
+        "code": 4222,
+        "status": 402
+      }
+    },
+    {
+      "name": "error",
+      "data": "[]",
+      "result": {
+        "type": "error",
+        "status": 502
+      }
+    },
+    {
+      "name": "error",
+      "data": "null",
+      "result": {
+        "type": "error",
+        "status": 502
+      }
+    },
+    {
+      "name": "error",
+      "data": "[DONE]",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "error",
+      "data": "not JSON",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "{\"code\":4222}",
+      "result": {
+        "type": "usage",
+        "usage": {}
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "{\"code\":4222,\"response\":null}",
+      "result": {
+        "type": "usage",
+        "usage": {}
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "{\"code\":4222,\"tool_calls\":null}",
+      "result": {
+        "type": "usage",
+        "usage": {}
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "[]",
+      "result": {
+        "type": "usage",
+        "usage": {}
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "null",
+      "result": {
+        "type": "usage",
+        "usage": {}
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "[DONE]",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "not JSON",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "done",
+      "data": "{\"code\":4222}",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "done",
+      "data": "{\"code\":4222,\"response\":null}",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "done",
+      "data": "{\"code\":4222,\"tool_calls\":null}",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "done",
+      "data": "[]",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "done",
+      "data": "null",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "done",
+      "data": "[DONE]",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "done",
+      "data": "not JSON",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "output",
+      "data": "{\"code\":4222}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "output",
+      "data": "{\"code\":4222,\"response\":null}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "output",
+      "data": "{\"code\":4222,\"tool_calls\":null}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "output",
+      "data": "[]",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "output",
+      "data": "null",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "output",
+      "data": "[DONE]",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "output",
+      "data": "not JSON",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4222}",
+      "result": {
+        "type": "error",
+        "code": 4222,
+        "status": 402
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4222,\"response\":null}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4222,\"tool_calls\":null}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "",
+      "data": "[]",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "",
+      "data": "null",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "",
+      "data": "[DONE]",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "",
+      "data": "not JSON",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "message",
+      "data": "{\"code\":4222}",
+      "result": {
+        "type": "error",
+        "code": 4222,
+        "status": 402
+      }
+    },
+    {
+      "name": "message",
+      "data": "{\"code\":4222,\"response\":null}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "message",
+      "data": "{\"code\":4222,\"tool_calls\":null}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "message",
+      "data": "[]",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "message",
+      "data": "null",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "message",
+      "data": "[DONE]",
+      "result": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "message",
+      "data": "not JSON",
+      "result": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "{\"prompt_tokens\":33,\"completion_tokens\":0,\"total_tokens\":33,\"reasoning_tokens\":3,\"cache_read_input_tokens\":2,\"prompt_tokens_details\":{\"cached_tokens\":55}}",
+      "result": {
+        "type": "usage",
+        "usage": {
+          "prompt_tokens": 33,
+          "completion_tokens": 0,
+          "total_tokens": 33,
+          "completion_tokens_details": {
+            "reasoning_tokens": 3
+          },
+          "prompt_tokens_details": {
+            "cached_tokens": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "{\"prompt_tokens\":false,\"completion_tokens\":null,\"total_tokens\":\"5\",\"reasoning_tokens\":\"\",\"prompt_tokens_details\":{\"cached_tokens\":3}}",
+      "result": {
+        "type": "usage",
+        "usage": {
+          "prompt_tokens_details": {
+            "cached_tokens": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"response\":\"Hi\",\"reasoning_content\":\"thinking\",\"tool_calls\":[null,{},{\"id\":\"\",\"function_call\":{\"name\":\"f\",\"arguments\":\"{\"},\"function\":{\"name\":\"wrong\"}},{\"index\":2,\"id\":\"tool-id\",\"function\":{\"arguments\":\"}\"}}]}",
+      "result": {
+        "type": "delta",
+        "text": "Hi",
+        "reasoning": "thinking",
+        "toolCalls": [
+          {
+            "index": 0
+          },
+          {
+            "index": 1,
+            "id": "",
+            "name": "f",
+            "arguments": "{"
+          },
+          {
+            "index": 2,
+            "id": "tool-id",
+            "arguments": "}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"finish_reason\":\"length\"}",
+      "result": {
+        "type": "done",
+        "finishReason": "length"
+      }
+    },
+    {
+      "name": "done",
+      "data": "{\"finish_reason\":\"\"}",
+      "result": {
+        "type": "done",
+        "finishReason": ""
+      }
+    },
+    {
+      "name": "done",
+      "data": "{\"finish_reason\":\"tool_calls\"}",
+      "result": {
+        "type": "done",
+        "finishReason": "tool_calls"
+      }
+    },
+    {
+      "name": "output",
+      "data": "{\"response\":\"\",\"finish_reason\":\"stop\"}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"finish_reason\":\"stop\",\"tool_calls\":[]}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"reasoning_content\":\"x\"}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "x",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":\"4222\"}",
+      "result": {
+        "type": "error",
+        "status": 502
+      }
+    },
+    {
+      "name": "output",
+      "data": "{\"tool_calls\":[[],{\"id\":\"a\"},{\"function_call\":[],\"function\":{\"name\":\"SHOULD_NOT_SURFACE\"}}]}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+          {
+            "index": 0
+          },
+          {
+            "index": 1,
+            "id": "a"
+          },
+          {
+            "index": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"tool_calls\":[null,0,\"\",[],{\"index\":19,\"id\":\"explicit\",\"function_call\":null,\"function\":{\"name\":\"alias\"}},[],{\"function\":[]}]}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+          {
+            "index": 0
+          },
+          {
+            "index": 19,
+            "id": "explicit",
+            "name": "alias"
+          },
+          {
+            "index": 2
+          },
+          {
+            "index": 3
+          }
+        ]
+      }
+    },
+    {
+      "name": "output",
+      "data": "{\"tool_calls\":[{\"function_call\":{},\"function\":{\"name\":\"SHOULD_NOT_SURFACE\"}},{\"function_call\":0,\"function\":{\"name\":\"alias\"}},{\"function_call\":[1],\"function\":{\"arguments\":\"SHOULD_NOT_SURFACE\"}}]}",
+      "result": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+          {
+            "index": 0
+          },
+          {
+            "index": 1,
+            "name": "alias"
+          },
+          {
+            "index": 2
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,755 @@
+{
+  "textBodies": [
+    {
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": " hello 👋 "
+          }
+        ]
+      },
+      "target": {
+        "configName": "alias-id",
+        "function": "solo_work_lite"
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": " hello 👋 "
+              }
+            ]
+          }
+        ],
+        "model": "alias-id",
+        "config_name": "alias-id",
+        "function": "solo_work_lite",
+        "stream": true
+      }
+    },
+    {
+      "input": {
+        "model": "wrong",
+        "messages": [
+          {
+            "role": "developer",
+            "content": "system"
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "name": "helper"
+          }
+        ],
+        "reasoning_effort": "high",
+        "stream": false,
+        "session_id": "do-not-forward",
+        "temperature": 0,
+        "tools": []
+      },
+      "target": {
+        "configName": "alias-id",
+        "function": "solo_work_lite"
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "type": "text",
+                "text": "system"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": ""
+              }
+            ],
+            "name": "helper"
+          }
+        ],
+        "model": "alias-id",
+        "config_name": "alias-id",
+        "function": "solo_work_lite",
+        "stream": true,
+        "reasoning_effort": "high"
+      }
+    },
+    {
+      "input": {
+        "messages": [],
+        "reasoning_effort": "auto"
+      },
+      "target": {
+        "configName": "alias-id",
+        "function": "solo_work_lite"
+      },
+      "expected": {
+        "messages": [],
+        "model": "alias-id",
+        "config_name": "alias-id",
+        "function": "solo_work_lite",
+        "stream": true
+      }
+    },
+    {
+      "input": {
+        "messages": [],
+        "reasoning_effort": "none"
+      },
+      "target": {
+        "configName": "alias-id",
+        "function": "solo_work_lite"
+      },
+      "expected": {
+        "messages": [],
+        "model": "alias-id",
+        "config_name": "alias-id",
+        "function": "solo_work_lite",
+        "stream": true
+      }
+    },
+    {
+      "input": {
+        "messages": [],
+        "reasoning_effort": 7
+      },
+      "target": {
+        "configName": "alias-id",
+        "function": "solo_work_lite"
+      },
+      "expected": {
+        "messages": [],
+        "model": "alias-id",
+        "config_name": "alias-id",
+        "function": "solo_work_lite",
+        "stream": true
+      }
+    }
+  ],
+  "sha": "39a793a282629ad8f1bfd6ce703e5dad26be700a",
+  "chat": "https://trae-api-cn.mchost.guru/api/agent/v3/llm_utils_chat",
+  "directory": "https://trae-api-cn.mchost.guru/api/ide/v1/get_detail_param",
+  "channels": [
+    "solo_work_remote",
+    "solo_work_lite",
+    "solo_agent_remote",
+    "chat_v3",
+    "solo_coder"
+  ],
+  "dirs": [
+    {
+      "config_info_list": [
+        {
+          "config_name": "actual",
+          "display_config": {
+            "display_name": "ALIAS-ID"
+          }
+        },
+        {
+          "config_name": "no",
+          "display_config": {
+            "display_name": "skip"
+          },
+          "use_remote_service": false
+        },
+        {
+          "config_name": "x",
+          "display_config": {
+            "display_name": ""
+          },
+          "usage": "title_generation"
+        },
+        {},
+        {
+          "config_name": "numeric-remote",
+          "display_config": {
+            "display_name": "-"
+          },
+          "usage": "custom_model",
+          "use_remote_service": 0
+        }
+      ]
+    },
+    {
+      "config_info_list": [
+        {
+          "config_name": "alias-id",
+          "display_config": {
+            "display_name": "secondary"
+          }
+        },
+        {
+          "config_name": "actual",
+          "display_config": {
+            "display_name": "last ignored"
+          }
+        },
+        {
+          "config_name": "glm-test",
+          "display_config": {
+            "display_name": "大模型"
+          },
+          "usage": "chat_completion"
+        }
+      ]
+    },
+    null,
+    {
+      "config_info_list": [
+        {
+          "config_name": "case",
+          "display_config": {
+            "display_name": "Name"
+          }
+        }
+      ]
+    },
+    {
+      "config_info_list": [
+        {
+          "config_name": "CASE",
+          "display_config": {
+            "display_name": "later different case"
+          }
+        },
+        {
+          "config_name": "dotted",
+          "display_config": {
+            "display_name": "a.b"
+          }
+        },
+        {
+          "config_name": "italian",
+          "display_config": {
+            "display_name": "İ"
+          }
+        },
+        {
+          "config_name": "greek",
+          "display_config": {
+            "display_name": "ΑΣ"
+          }
+        },
+        {
+          "config_name": "sigma-inside",
+          "display_config": {
+            "display_name": "ΑΣ·Α"
+          }
+        }
+      ]
+    }
+  ],
+  "catalog": [
+    {
+      "query": "alias-id",
+      "expected": {
+        "configName": "alias-id",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": " actual ",
+      "expected": {
+        "configName": "actual",
+        "function": "solo_work_remote"
+      }
+    },
+    {
+      "query": "﻿aCtUaL",
+      "expected": {
+        "configName": "actual",
+        "function": "solo_work_remote"
+      }
+    },
+    {
+      "query": "actual",
+      "expected": {
+        "configName": "actual",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "secondary",
+      "expected": {
+        "configName": "alias-id",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "last ignored",
+      "expected": {
+        "configName": "last ignored",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "大模型",
+      "expected": {
+        "configName": "glm-test",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "CASE",
+      "expected": {
+        "configName": "case",
+        "function": "chat_v3"
+      }
+    },
+    {
+      "query": "later different case",
+      "expected": {
+        "configName": "CASE",
+        "function": "solo_coder"
+      }
+    },
+    {
+      "query": " - ",
+      "expected": {
+        "configName": "-",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "numeric-remote",
+      "expected": {
+        "configName": "numeric-remote",
+        "function": "solo_work_remote"
+      }
+    },
+    {
+      "query": "skip",
+      "expected": {
+        "configName": "skip",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "x",
+      "expected": {
+        "configName": "x",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "",
+      "expected": {
+        "configName": "glm-5.2",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "  ",
+      "expected": {
+        "configName": "glm-5.2",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "unknown-case",
+      "expected": {
+        "configName": "unknown-case",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "a.b",
+      "expected": {
+        "configName": "dotted",
+        "function": "solo_coder"
+      }
+    },
+    {
+      "query": "i",
+      "expected": {
+        "configName": "i",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "i̇",
+      "expected": {
+        "configName": "italian",
+        "function": "solo_coder"
+      }
+    },
+    {
+      "query": "ας",
+      "expected": {
+        "configName": "greek",
+        "function": "solo_coder"
+      }
+    },
+    {
+      "query": "ασ",
+      "expected": {
+        "configName": "ασ",
+        "function": "solo_work_lite"
+      }
+    },
+    {
+      "query": "ασ·α",
+      "expected": {
+        "configName": "sigma-inside",
+        "function": "solo_coder"
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "",
+      "data": "[DONE]",
+      "expected": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "error",
+      "data": "[DONE]",
+      "expected": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "output",
+      "data": "bad",
+      "expected": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "error",
+      "data": "bad",
+      "expected": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "",
+      "data": "null",
+      "expected": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "done",
+      "data": "[]",
+      "expected": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "output",
+      "data": "{}",
+      "expected": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"response\":\"ok\",\"reasoning_content\":\"reason\",\"finish_reason\":\"length\"}",
+      "expected": {
+        "type": "delta",
+        "text": "ok",
+        "reasoning": "reason",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"response\":null}",
+      "expected": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "output",
+      "data": "{\"response\":123,\"reasoning_content\":{}}",
+      "expected": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "output",
+      "data": "{\"tool_calls\":[null,[],{\"id\":\"x\",\"function_call\":{\"name\":\"\",\"arguments\":\"{}\"}},{\"index\":0,\"function\":{\"name\":\"fn\",\"arguments\":\"parts\"}},{\"index\":5,\"id\":null,\"function_call\":[],\"function\":{\"name\":\"ignored\"}},false]}",
+      "expected": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+          {
+            "index": 0
+          },
+          {
+            "index": 1,
+            "id": "x",
+            "name": "",
+            "arguments": "{}"
+          },
+          {
+            "index": 0,
+            "name": "fn",
+            "arguments": "parts"
+          },
+          {
+            "index": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"tool_calls\":\"bad\"}",
+      "expected": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "done",
+      "data": "{\"finish_reason\":\"\"}",
+      "expected": {
+        "type": "done",
+        "finishReason": ""
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"finish_reason\":\"stop\",\"reasoning_content\":\"not emitted\"}",
+      "expected": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "{\"prompt_tokens\":0,\"completion_tokens\":3,\"total_tokens\":4,\"reasoning_tokens\":0,\"cache_read_input_tokens\":1,\"prompt_tokens_details\":{\"cached_tokens\":9}}",
+      "expected": {
+        "type": "usage",
+        "usage": {
+          "prompt_tokens": 0,
+          "completion_tokens": 3,
+          "total_tokens": 4,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "prompt_tokens_details": {
+            "cached_tokens": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "{\"prompt_tokens\":\"5\",\"completion_tokens\":null,\"reasoning_tokens\":\"9\",\"prompt_tokens_details\":{\"cached_tokens\":2}}",
+      "expected": {
+        "type": "usage",
+        "usage": {
+          "prompt_tokens_details": {
+            "cached_tokens": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "token_usage",
+      "data": "{\"code\":4008}",
+      "expected": {
+        "type": "usage",
+        "usage": {}
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":4008,\"response\":\"x\",\"message\":\"synthetic-redact-me\"}",
+      "expected": {
+        "type": "error",
+        "code": 4008,
+        "status": 402
+      }
+    },
+    {
+      "name": "unknown",
+      "data": "{\"code\":1000}",
+      "expected": {
+        "type": "error",
+        "code": 1000,
+        "status": 502
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":999}",
+      "expected": {
+        "type": "ignore"
+      }
+    },
+    {
+      "name": "output",
+      "data": "{\"code\":4001}",
+      "expected": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4001,\"tool_calls\":null}",
+      "expected": {
+        "type": "delta",
+        "text": "",
+        "reasoning": "",
+        "toolCalls": []
+      }
+    },
+    {
+      "name": "done",
+      "data": "{\"code\":4001}",
+      "expected": {
+        "type": "done",
+        "finishReason": "stop"
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"code\":\"4008\"}",
+      "expected": {
+        "type": "error",
+        "status": 502
+      }
+    },
+    {
+      "name": "error",
+      "data": "{\"message\":\"synthetic-redact-me\"}",
+      "expected": {
+        "type": "error",
+        "status": 502
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":3004}",
+      "expected": {
+        "type": "error",
+        "code": 3004,
+        "status": 429
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4017}",
+      "expected": {
+        "type": "error",
+        "code": 4017,
+        "status": 429
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":1005}",
+      "expected": {
+        "type": "error",
+        "code": 1005,
+        "status": 400
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":2001}",
+      "expected": {
+        "type": "error",
+        "code": 2001,
+        "status": 503
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4001}",
+      "expected": {
+        "type": "error",
+        "code": 4001,
+        "status": 400
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4008}",
+      "expected": {
+        "type": "error",
+        "code": 4008,
+        "status": 402
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4011}",
+      "expected": {
+        "type": "error",
+        "code": 4011,
+        "status": 429
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4023}",
+      "expected": {
+        "type": "error",
+        "code": 4023,
+        "status": 400
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4027}",
+      "expected": {
+        "type": "error",
+        "code": 4027,
+        "status": 400
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4222}",
+      "expected": {
+        "type": "error",
+        "code": 4222,
+        "status": 402
+      }
+    },
+    {
+      "name": "",
+      "data": "{\"code\":4100}",
+      "expected": {
+        "type": "error",
+        "code": 4100,
+        "status": 502
+      }
+    }
+  ]
+}
