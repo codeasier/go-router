@@ -65,6 +65,7 @@ func NewConfigured(provider string, names []string, baseURL, key string, log jou
 type Connection struct {
 	id, key            string
 	openCodeConnection string
+	xaiOAuth           *xaiOAuthBinding
 	models             []string
 	headers            map[string]string
 	prepare            func(string, *openaichat.ParsedRequest, []string) (*openaichat.Prepared, error)
@@ -132,6 +133,9 @@ func OpenCodeGo(connectionID string, names []string, key string) (Connection, er
 }
 
 func (c Connection) connectionID() string {
+	if c.xaiOAuth != nil {
+		return c.xaiOAuth.key.Connection
+	}
 	if c.openCodeConnection != "" {
 		return c.openCodeConnection
 	}
@@ -147,6 +151,9 @@ type preparedChat interface {
 }
 
 func (c Connection) prepareChat(model string, input *openaichat.ParsedRequest, headers http.Header, resolver *openaichat.OpenCodeGoSessionResolver) (preparedChat, error) {
+	if c.xaiOAuth != nil {
+		return c.xaiOAuth.prepare(model, input, headers.Values("Accept"))
+	}
 	if c.openCodeConnection != "" {
 		session, err := resolver.Resolve(c.openCodeConnection, headers, input)
 		if err != nil {
@@ -178,6 +185,9 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 	var resolver *openaichat.OpenCodeGoSessionResolver
 	usedConnectionIDs := make(map[string]bool, len(connections))
 	for _, c := range connections {
+		if c.xaiOAuth != nil && !c.validXAIOAuth() {
+			return nil, errors.New("invalid xAI OAuth Chat connection")
+		}
 		cid := c.connectionID()
 		if usedConnectionIDs[cid] {
 			return nil, errors.New("duplicate Chat connection ID")
@@ -186,7 +196,7 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 		if c.openCodeConnection != "" && resolver == nil {
 			resolver = openaichat.NewOpenCodeGoSessionResolver()
 		}
-		if len(c.models) == 0 || len(c.models) > 128 || (c.prepare == nil && c.openCodeConnection == "") {
+		if len(c.models) == 0 || len(c.models) > 128 || (c.prepare == nil && c.openCodeConnection == "" && c.xaiOAuth == nil) {
 			return nil, errors.New("invalid Chat connection")
 		}
 		models := make([]catalog.ModelSpec, 0, len(c.models))
@@ -208,8 +218,12 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			if err != nil {
 				return nil, err
 			}
-			if _, err = probe.NewRequest(context.Background(), c.key); err != nil {
-				return nil, err
+			// Static secrets are validated at startup. OAuth routes prepare the
+			// fixed provider plan but may not touch the credential store here.
+			if c.xaiOAuth == nil {
+				if _, err = probe.NewRequest(context.Background(), c.key); err != nil {
+					return nil, err
+				}
 			}
 			models = append(models, catalog.ModelSpec{ID: name})
 		}
@@ -280,18 +294,6 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
-		outbound, err := request.NewRequest(ctx, connection.key)
-		if err != nil {
-			reject(w, 503, "upstream configuration unavailable")
-			return
-		}
-		// Apply only the selected route's operator snapshot, only to its
-		// origin request. Native routes have no generic header snapshot;
-		// the transport never consumes it as CONNECT headers either.
-		for name, value := range connection.headers {
-			outbound.Header.Set(name, value)
-		}
-		outbound.Header.Set("Accept-Encoding", "identity")
 		var nonce [16]byte
 		if _, err = rand.Read(nonce[:]); err != nil {
 			reject(w, 503, "could not allocate request ID")
@@ -306,6 +308,25 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			reject(w, 503, "dispatch journal unavailable")
 			return
 		}
+		if ctx.Err() != nil {
+			return
+		}
+		outbound, err := connection.newOutbound(ctx, request)
+		if err != nil {
+			if ctx.Err() == nil {
+				reject(w, 503, "upstream configuration unavailable")
+			} else {
+				upstreamFailure(w, ctx, err)
+			}
+			return
+		}
+		// Apply only the selected route's operator snapshot, only to its
+		// origin request. Native routes have no generic header snapshot;
+		// the transport never consumes it as CONNECT headers either.
+		for name, value := range connection.headers {
+			outbound.Header.Set(name, value)
+		}
+		outbound.Header.Set("Accept-Encoding", "identity")
 		if ctx.Err() != nil {
 			return
 		}
