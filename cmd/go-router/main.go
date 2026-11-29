@@ -96,7 +96,9 @@ func main() {
 			logger.Error("provider Chat cannot be combined with synthetic, node configuration or management modes")
 			os.Exit(1)
 		}
-		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection})
+		// This executable has no trusted xAI OAuth provisioning/refresh adapter.
+		// Static xAI flags must never implicitly opt in to OAuth.
+		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil)
 		if err != nil {
 			logger.Error("invalid provider Chat configuration", "err", err)
 			os.Exit(1)
