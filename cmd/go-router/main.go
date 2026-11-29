@@ -32,6 +32,7 @@ func run() int {
 	genericJournal := flag.String("generic-chat-journal", "", "existing private dispatch journal for the Chat pilot")
 	volceModels := flag.String("volce-chat-models", "", "enable VolceAPI native Chat with these comma-separated upstream models")
 	xaiModels := flag.String("xai-chat-models", "", "enable xAI API-key native Chat with these comma-separated models")
+	xaiResponses := flag.Bool("xai-responses", false, "enable the text-only Responses translator for configured xAI API-key Chat models")
 	xiaomiModels := flag.String("xiaomi-chat-models", "", "enable Xiaomi Token Plan native Chat with these comma-separated models")
 	xiaomiRegion := flag.String("xiaomi-chat-region", "", "Xiaomi Token Plan region: sgp (default), cn or ams")
 	openCodeModels := flag.String("opencode-go-chat-models", "", "enable OpenCode Go API-key native Chat with these comma-separated models")
@@ -111,6 +112,10 @@ func run() int {
 	if headersConfigured {
 		headersJSON = &headers
 	}
+	if *xaiResponses && (*xaiModels == "" || flag.NArg() != 0) {
+		logger.Error("xAI Responses requires xai-chat-models and no positional arguments")
+		return 1
+	}
 	if embeddingsEnabled {
 		var chat *genericChatFlags
 		if genericEnabled || *genericJournal != "" {
@@ -130,7 +135,7 @@ func run() int {
 		}
 		// This executable has no trusted xAI OAuth provisioning/refresh adapter.
 		// Static xAI flags must never implicitly opt in to OAuth.
-		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil)
+		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses)
 		if err != nil {
 			logger.Error("invalid provider Chat configuration", "err", err)
 			return 1

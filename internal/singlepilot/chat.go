@@ -66,6 +66,7 @@ type Connection struct {
 	id, key            string
 	openCodeConnection string
 	xaiOAuth           *xaiOAuthBinding
+	xaiResponses       bool
 	models             []string
 	headers            map[string]string
 	prepare            func(string, *openaichat.ParsedRequest, []string) (*openaichat.Prepared, error)
@@ -91,7 +92,7 @@ func GenericConfigured(provider string, names []string, baseURL, key string, hea
 		}
 	}
 	switch strings.ToLower(provider) {
-	case "openrouter", "volceapi", "xai", "xiaomi-tokenplan", "xiaomi-tokenplan-cn", "opencode-go":
+	case "openrouter", "volceapi", "xai", "xiaomi-tokenplan", "xiaomi-tokenplan-cn", "opencode-go", "minimax-code":
 		return Connection{}, errors.New("reserved provider ID")
 	}
 	adapter, err := openaichat.New(baseURL)
@@ -108,6 +109,14 @@ func Volce(names []string, key string) Connection {
 func XAI(names []string, key string) Connection {
 	return Connection{id: "xai", key: key, models: append([]string(nil), names...), prepare: openaichat.PrepareXAIParsed}
 }
+
+// XAIWithResponses opts the same fixed API-key connection into text Responses.
+func XAIWithResponses(names []string, key string) Connection {
+	c := XAI(names, key)
+	c.xaiResponses = true
+	return c
+}
+
 func Xiaomi(names []string, region, key string) (Connection, error) {
 	if region != "" && region != "sgp" && region != "cn" && region != "ams" {
 		return Connection{}, errors.New("invalid Xiaomi Chat region")
@@ -251,7 +260,8 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 		reply(w, 200, map[string]any{"object": "list", "data": models})
 	})
 	slots := make(chan struct{}, 16)
-	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
+	dispatch := func(w http.ResponseWriter, r *http.Request) {
+		responses := r.URL.Path == "/v1/responses"
 		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || media != "application/json" || len(r.Header.Values("Content-Type")) != 1 || r.URL.RawQuery != "" || r.URL.ForceQuery {
 			reject(w, 400, "invalid Chat request")
@@ -276,7 +286,11 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 		}
 		// Check structure before lookup, then apply the real route's model and
 		// stream negotiation once, before recording intent or dispatching.
-		input, err := openaichat.ParseClientRequest(body)
+		parse := openaichat.ParseClientRequest
+		if responses {
+			parse = openaichat.ParseXAIResponses
+		}
+		input, err := parse(body)
 		if err != nil {
 			reject(w, 400, "invalid Chat body")
 			return
@@ -287,7 +301,18 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			return
 		}
 		connection := byID[model.ProviderID]
-		request, err := connection.prepareChat(model.Name, input, r.Header, resolver)
+		if responses && !connection.xaiResponses {
+			reject(w, 404, "unknown Responses model")
+			return
+		}
+		var request preparedChat
+		operation := "chat"
+		if responses {
+			operation = "responses"
+			request, err = openaichat.PrepareXAIResponses(model.Name, input, r.Header.Values("Accept"))
+		} else {
+			request, err = connection.prepareChat(model.Name, input, r.Header, resolver)
+		}
 		if err != nil {
 			reject(w, 400, "invalid Chat body")
 			return
@@ -304,7 +329,7 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			return
 		}
 		if err = log.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: model.ProviderID,
-			Model: model.ID, ConnectionID: connection.connectionID(), Operation: "chat", BodyDigest: request.BodyDigest()}); err != nil {
+			Model: model.ID, ConnectionID: connection.connectionID(), Operation: operation, BodyDigest: request.BodyDigest()}); err != nil {
 			reject(w, 503, "dispatch journal unavailable")
 			return
 		}
@@ -366,7 +391,11 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			upstreamFailure(w, ctx, err)
 		}
 		// An interrupted stream ends without a fabricated [DONE] or a second call.
-	})
+	}
+	mux.HandleFunc("POST /v1/chat/completions", dispatch)
+	if byID["xai"].xaiResponses {
+		mux.HandleFunc("POST /v1/responses", dispatch)
+	}
 	return mux, nil
 }
 

@@ -1,0 +1,817 @@
+{
+  "requests": [
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": "Hello 世界",
+        "stream": false
+      },
+      "accept": "application/json",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "*/*",
+      "body": {
+        "model": "grok-4.7",
+        "stream": false,
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Hello 世界"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": "hello",
+        "stream": true,
+        "instructions": "Operator text",
+        "store": false,
+        "max_output_tokens": 64
+      },
+      "accept": "text/event-stream",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "text/event-stream",
+      "body": {
+        "model": "grok-4.7",
+        "stream": true,
+        "messages": [
+          {
+            "role": "system",
+            "content": "Operator text"
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hello"
+              }
+            ]
+          }
+        ],
+        "max_tokens": 64
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": [
+          {
+            "role": "developer",
+            "content": "be brief"
+          },
+          {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "hi"
+              }
+            ]
+          }
+        ]
+      },
+      "accept": "application/json",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "*/*",
+      "body": {
+        "model": "grok-4.7",
+        "messages": [
+          {
+            "role": "system",
+            "content": "be brief"
+          },
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "hi"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": "    ",
+        "stream": true
+      },
+      "accept": "",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "text/event-stream",
+      "body": {
+        "model": "grok-4.7",
+        "stream": true,
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "..."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": [
+          {
+            "role": "user",
+            "content": "hello"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "hi"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "again"
+          }
+        ],
+        "stream": false
+      },
+      "accept": "application/json",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "*/*",
+      "body": {
+        "model": "grok-4.7",
+        "stream": false,
+        "messages": [
+          {
+            "role": "user",
+            "content": "hello"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "hi"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "again"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "model": "xai/grok-4.7",
+        "input": [],
+        "stream": false
+      },
+      "accept": "application/json",
+      "url": "https://api.x.ai/v1/chat/completions",
+      "method": "POST",
+      "wireAccept": "*/*",
+      "body": {
+        "model": "grok-4.7",
+        "stream": false,
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "..."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "json": [
+    {
+      "input": {
+        "id": "chatcmpl-fixture",
+        "created": 1700000000,
+        "object": "chat.completion",
+        "model": "grok-4.7",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "answer"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 7,
+          "completion_tokens": 3,
+          "total_tokens": 10
+        }
+      },
+      "output": {
+        "id": "resp_fixture",
+        "object": "response",
+        "created_at": 1700000000,
+        "model": "grok-4.7",
+        "status": "completed",
+        "background": false,
+        "error": null,
+        "output": [
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "answer",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 2007,
+          "output_tokens": 3
+        }
+      }
+    },
+    {
+      "input": {
+        "id": "chatcmpl-fixture",
+        "created": 1700000000,
+        "object": "chat.completion",
+        "model": "grok-4.7",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "answer",
+              "reasoning_content": "summary"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {}
+      },
+      "output": {
+        "id": "resp_fixture",
+        "object": "response",
+        "created_at": 1700000000,
+        "model": "grok-4.7",
+        "status": "length",
+        "background": false,
+        "error": null,
+        "output": [
+          {
+            "type": "reasoning",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "summary"
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "answer",
+                "annotations": []
+              }
+            ]
+          }
+        ],
+        "usage": {
+          "input_tokens": 2000,
+          "output_tokens": 0
+        }
+      }
+    },
+    {
+      "input": {
+        "id": "chatcmpl-fixture",
+        "created": 1700000000,
+        "object": "chat.completion",
+        "model": "grok-4.7",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": ""
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": null
+      },
+      "output": {
+        "id": "resp_fixture",
+        "object": "response",
+        "created_at": 1700000000,
+        "model": "grok-4.7",
+        "status": "completed",
+        "background": false,
+        "error": null,
+        "output": [],
+        "usage": {
+          "input_tokens": 2000,
+          "output_tokens": 0
+        }
+      }
+    }
+  ],
+  "streams": [
+    {
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "Hel"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "lo!"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {},
+              "finish_reason": "stop"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "event": "response.created",
+          "data": {
+            "type": "response.created",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "in_progress",
+              "background": false,
+              "error": null,
+              "output": []
+            },
+            "sequence_number": 1
+          }
+        },
+        {
+          "event": "response.in_progress",
+          "data": {
+            "type": "response.in_progress",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "in_progress"
+            },
+            "sequence_number": 2
+          }
+        },
+        {
+          "event": "response.output_item.added",
+          "data": {
+            "type": "response.output_item.added",
+            "output_index": 0,
+            "item": {
+              "id": "msg_resp_chatcmpl-fixture_0",
+              "type": "message",
+              "content": [],
+              "role": "assistant"
+            },
+            "sequence_number": 3
+          }
+        },
+        {
+          "event": "response.content_part.added",
+          "data": {
+            "type": "response.content_part.added",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "part": {
+              "type": "output_text",
+              "annotations": [],
+              "logprobs": [],
+              "text": ""
+            },
+            "sequence_number": 4
+          }
+        },
+        {
+          "event": "response.output_text.delta",
+          "data": {
+            "type": "response.output_text.delta",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "delta": "Hel",
+            "logprobs": [],
+            "sequence_number": 5
+          }
+        },
+        {
+          "event": "response.output_text.delta",
+          "data": {
+            "type": "response.output_text.delta",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "delta": "lo!",
+            "logprobs": [],
+            "sequence_number": 6
+          }
+        },
+        {
+          "event": "response.output_text.done",
+          "data": {
+            "type": "response.output_text.done",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "text": "Hello!",
+            "logprobs": [],
+            "sequence_number": 7
+          }
+        },
+        {
+          "event": "response.content_part.done",
+          "data": {
+            "type": "response.content_part.done",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "part": {
+              "type": "output_text",
+              "annotations": [],
+              "logprobs": [],
+              "text": "Hello!"
+            },
+            "sequence_number": 8
+          }
+        },
+        {
+          "event": "response.output_item.done",
+          "data": {
+            "type": "response.output_item.done",
+            "output_index": 0,
+            "item": {
+              "id": "msg_resp_chatcmpl-fixture_0",
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "annotations": [],
+                  "logprobs": [],
+                  "text": "Hello!"
+                }
+              ],
+              "role": "assistant"
+            },
+            "sequence_number": 9
+          }
+        },
+        {
+          "event": "response.completed",
+          "data": {
+            "type": "response.completed",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "completed",
+              "background": false,
+              "error": null,
+              "output": [
+                {
+                  "id": "msg_resp_chatcmpl-fixture_0",
+                  "type": "message",
+                  "content": [
+                    {
+                      "type": "output_text",
+                      "annotations": [],
+                      "logprobs": [],
+                      "text": "Hello!"
+                    }
+                  ],
+                  "role": "assistant"
+                }
+              ]
+            },
+            "sequence_number": 10
+          }
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "role": "assistant"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "Hel"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "lo!"
+              },
+              "finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "model": "grok-4.7",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {},
+              "finish_reason": "stop"
+            }
+          ]
+        },
+        {
+          "id": "chatcmpl-fixture",
+          "object": "chat.completion.chunk",
+          "choices": [],
+          "usage": {
+            "prompt_tokens": 9,
+            "completion_tokens": 3,
+            "total_tokens": 12,
+            "prompt_tokens_details": {
+              "cached_tokens": 2
+            }
+          }
+        }
+      ],
+      "events": [
+        {
+          "event": "response.created",
+          "data": {
+            "type": "response.created",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "in_progress",
+              "background": false,
+              "error": null,
+              "output": []
+            },
+            "sequence_number": 1
+          }
+        },
+        {
+          "event": "response.in_progress",
+          "data": {
+            "type": "response.in_progress",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "in_progress"
+            },
+            "sequence_number": 2
+          }
+        },
+        {
+          "event": "response.output_item.added",
+          "data": {
+            "type": "response.output_item.added",
+            "output_index": 0,
+            "item": {
+              "id": "msg_resp_chatcmpl-fixture_0",
+              "type": "message",
+              "content": [],
+              "role": "assistant"
+            },
+            "sequence_number": 3
+          }
+        },
+        {
+          "event": "response.content_part.added",
+          "data": {
+            "type": "response.content_part.added",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "part": {
+              "type": "output_text",
+              "annotations": [],
+              "logprobs": [],
+              "text": ""
+            },
+            "sequence_number": 4
+          }
+        },
+        {
+          "event": "response.output_text.delta",
+          "data": {
+            "type": "response.output_text.delta",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "delta": "Hel",
+            "logprobs": [],
+            "sequence_number": 5
+          }
+        },
+        {
+          "event": "response.output_text.delta",
+          "data": {
+            "type": "response.output_text.delta",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "delta": "lo!",
+            "logprobs": [],
+            "sequence_number": 6
+          }
+        },
+        {
+          "event": "response.output_text.done",
+          "data": {
+            "type": "response.output_text.done",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "text": "Hello!",
+            "logprobs": [],
+            "sequence_number": 7
+          }
+        },
+        {
+          "event": "response.content_part.done",
+          "data": {
+            "type": "response.content_part.done",
+            "item_id": "msg_resp_chatcmpl-fixture_0",
+            "output_index": 0,
+            "content_index": 0,
+            "part": {
+              "type": "output_text",
+              "annotations": [],
+              "logprobs": [],
+              "text": "Hello!"
+            },
+            "sequence_number": 8
+          }
+        },
+        {
+          "event": "response.output_item.done",
+          "data": {
+            "type": "response.output_item.done",
+            "output_index": 0,
+            "item": {
+              "id": "msg_resp_chatcmpl-fixture_0",
+              "type": "message",
+              "content": [
+                {
+                  "type": "output_text",
+                  "annotations": [],
+                  "logprobs": [],
+                  "text": "Hello!"
+                }
+              ],
+              "role": "assistant"
+            },
+            "sequence_number": 9
+          }
+        },
+        {
+          "event": "response.completed",
+          "data": {
+            "type": "response.completed",
+            "response": {
+              "id": "resp_chatcmpl-fixture",
+              "object": "response",
+              "created_at": 1700000000,
+              "status": "completed",
+              "background": false,
+              "error": null,
+              "output": [
+                {
+                  "id": "msg_resp_chatcmpl-fixture_0",
+                  "type": "message",
+                  "content": [
+                    {
+                      "type": "output_text",
+                      "annotations": [],
+                      "logprobs": [],
+                      "text": "Hello!"
+                    }
+                  ],
+                  "role": "assistant"
+                }
+              ],
+              "usage": {
+                "input_tokens": 9,
+                "output_tokens": 3,
+                "total_tokens": 12,
+                "input_tokens_details": {
+                  "cached_tokens": 2
+                }
+              }
+            },
+            "sequence_number": 10
+          }
+        }
+      ]
+    }
+  ]
+}
