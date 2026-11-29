@@ -1,0 +1,15 @@
+{"name":"reported-json-tools-and-thinking","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"reported-sse-clean-and-estimate","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"reasoning-only-and-multiple-choices","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"unknown-usage-fields-filtered","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"missing-total-computed-only-for-client","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"already-estimated-upstream-not-accounting","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"explicit-stream-uses-original-unicode-client-body","body":{"model":"grok-4","stream":true,"messages":[{"role":"user","content":"😀  <&  ↖🔥"}],"temperature":1e-7}}
+{"name":"empty-delta-and-role-only","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"finish-usage-plus-separate-source-trailer","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"incremental-source-usage-max-merge","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"short-id-and-known-tool-id","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"remove-azure-all-choices","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
+{"name":"normalized-request-estimate","body":{"model":"grok-4","stream":true,"messages":[{"role":"system","content":"guard"},{"role":"user","content":"ping"}]}}
+{"name":"correlated-tool-history-estimate","body":{"model":"grok-4","stream":true,"messages":[{"role":"assistant","content":null,"tool_calls":[{"type":"function","function":{"name":"time","arguments":"{}"},"id":"call_msg0_tc0_time"}]},{"role":"tool","tool_call_id":"call_msg0_tc0_time","content":""},{"role":"user","content":"follow-up"}]}}
+{"name":"estimated-upstream-trailer-not-accounting","body":{"messages":[{"role":"user","content":"ping"}],"model":"grok-4"}}
