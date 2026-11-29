@@ -74,4 +74,21 @@ for(const [label,wrapped,flags] of [
  const normalized=adapter.normalize(raw,input.prompt);
  rows.push({input,target,body,frame,expected:normalized.data.map(x=>x.b64_json),label,visibility:flags.map(x=>x!==true)});
 }
+// The original adapter flattens four aliases in fixed field order, even
+// when fields arrive in a different JSON property order.
+const b64=fs.readFileSync(new URL('reference.b64',import.meta.url),'utf8').trim();
+const uri=data=>'data:image/png;base64,'+data;
+for(const [label,fields] of [
+ ['refs-data-uri',{reference_images:[uri(images[0]),uri(images[1])]}],
+ ['refs-single-raw',{reference_image:b64}],
+ ['refs-all-fields',{image:uri(images[1]),reference_image:{b64_json:b64},images:[uri(images[1])],reference_images:uri(images[0])}],
+]){
+ const input={model:'antigravity/'+model,prompt:'reference is before text',aspect_ratio:'16:9',negative_prompt:'blur',...fields};
+ const frame={candidates:[{content:{role:'model',parts:[{inlineData:{mimeType:'image/png',data:images[0]}}]},finishReason:'STOP'}]};
+ let target,body;
+ globalThis.fakeImageExecutor={execute:async q=>{if(q.stream!==false)throw Error('not synchronous');target=q.model;body=q.body;return {response:new Response(JSON.stringify(frame))}}};
+ const raw=await adapter.executeViaExecutor(model,input,{});
+ const normalized=adapter.normalize(raw,input.prompt);
+ rows.push({input,target,body,frame,expected:normalized.data.map(x=>x.b64_json),label});
+}
 process.stdout.write(JSON.stringify(rows,null,2)+'\n');

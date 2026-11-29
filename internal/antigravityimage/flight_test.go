@@ -32,7 +32,7 @@ func vectors(t *testing.T) []vector {
 	t.Helper()
 	b, e := os.ReadFile("testdata/oracle.json")
 	var v []vector
-	if e != nil || json.Unmarshal(b, &v) != nil || len(v) != 20 {
+	if e != nil || json.Unmarshal(b, &v) != nil || len(v) != 23 {
 		t.Fatal("oracle")
 	}
 	return v
@@ -289,10 +289,29 @@ func TestNoRedirectReplay(t *testing.T) {
 	}
 }
 func TestClientCancelReleasesUpstream(t *testing.T) {
+	rows := vectors(t)
+	t.Run("without-reference", func(t *testing.T) { cancelFixture(t, rows[0]) })
+	for _, v := range rows {
+		if v.Label == "refs-all-fields" {
+			t.Run("with-references", func(t *testing.T) { cancelFixture(t, v) })
+			return
+		}
+	}
+	t.Fatal("missing reference fixture")
+}
+
+func cancelFixture(t *testing.T, v vector) {
+	t.Helper()
 	entered, done := make(chan struct{}), make(chan struct{})
 	var hits atomic.Int32
 	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
+		got, e := io.ReadAll(r.Body)
+		if e != nil {
+			t.Error(e)
+			return
+		}
+		sameJSON(t, got, v.Body)
 		w.WriteHeader(200)
 		w.(http.Flusher).Flush()
 		close(entered)
@@ -306,7 +325,7 @@ func TestClientCancelReleasesUpstream(t *testing.T) {
 	defer front.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "POST", front.URL+"/v1/images/generations", bytes.NewReader(vectors(t)[0].Input))
+	req, _ := http.NewRequestWithContext(ctx, "POST", front.URL+"/v1/images/generations", bytes.NewReader(v.Input))
 	req.Header.Set("Content-Type", "application/json")
 	clientDone := make(chan struct{})
 	go func() {
@@ -410,7 +429,7 @@ func TestConcurrencyBoundAndRecovery(t *testing.T) {
 func TestLoopbackTLSDiscardThoughtMetadata(t *testing.T) {
 	count := 0
 	for _, v := range vectors(t) {
-		if v.Label == "" {
+		if !strings.Contains(v.Label, "thought") && !strings.Contains(v.Label, "hidden") && !strings.Contains(v.Label, "signed-image") {
 			continue
 		}
 		count++

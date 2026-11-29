@@ -994,5 +994,189 @@
     "visibility": [
       false
     ]
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "reference is before text",
+      "aspect_ratio": "16:9",
+      "negative_prompt": "blur",
+      "reference_images": [
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg==",
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+      ]
+    },
+    "target": "gemini-3.1-flash-image-16x9",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "inlineData": {
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+              }
+            },
+            {
+              "inlineData": {
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+              }
+            },
+            {
+              "text": "reference is before text\n\nNegative prompt: blur"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ],
+    "label": "refs-data-uri"
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "reference is before text",
+      "aspect_ratio": "16:9",
+      "negative_prompt": "blur",
+      "reference_image": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAAMHRFWHRQdXJwb3NlAHN5bnRoZXRpYy1yZWZlcmVuY2UtZml4dHVyZS1uby11c2VyLWRhdGHWfaYhAAAACklEQVR4nGPYCQAAuwC66gZb5QAAAABJRU5ErkJggg=="
+    },
+    "target": "gemini-3.1-flash-image-16x9",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "inlineData": {
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAAMHRFWHRQdXJwb3NlAHN5bnRoZXRpYy1yZWZlcmVuY2UtZml4dHVyZS1uby11c2VyLWRhdGHWfaYhAAAACklEQVR4nGPYCQAAuwC66gZb5QAAAABJRU5ErkJggg=="
+              }
+            },
+            {
+              "text": "reference is before text\n\nNegative prompt: blur"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ],
+    "label": "refs-single-raw"
+  },
+  {
+    "input": {
+      "model": "antigravity/gemini-3.1-flash-image",
+      "prompt": "reference is before text",
+      "aspect_ratio": "16:9",
+      "negative_prompt": "blur",
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg==",
+      "reference_image": {
+        "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAAMHRFWHRQdXJwb3NlAHN5bnRoZXRpYy1yZWZlcmVuY2UtZml4dHVyZS1uby11c2VyLWRhdGHWfaYhAAAACklEQVR4nGPYCQAAuwC66gZb5QAAAABJRU5ErkJggg=="
+      },
+      "images": [
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+      ],
+      "reference_images": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    },
+    "target": "gemini-3.1-flash-image-16x9",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "inlineData": {
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+              }
+            },
+            {
+              "inlineData": {
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+              }
+            },
+            {
+              "inlineData": {
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAAMHRFWHRQdXJwb3NlAHN5bnRoZXRpYy1yZWZlcmVuY2UtZml4dHVyZS1uby11c2VyLWRhdGHWfaYhAAAACklEQVR4nGPYCQAAuwC66gZb5QAAAABJRU5ErkJggg=="
+              }
+            },
+            {
+              "inlineData": {
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGO4AwAA3gDdXeHJVgAAAABJRU5ErkJggg=="
+              }
+            },
+            {
+              "text": "reference is before text\n\nNegative prompt: blur"
+            }
+          ]
+        }
+      ]
+    },
+    "frame": {
+      "candidates": [
+        {
+          "content": {
+            "role": "model",
+            "parts": [
+              {
+                "inlineData": {
+                  "mimeType": "image/png",
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    "expected": [
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOoBwAAgQCA05RTSgAAAABJRU5ErkJggg=="
+    ],
+    "label": "refs-all-fields"
   }
 ]
