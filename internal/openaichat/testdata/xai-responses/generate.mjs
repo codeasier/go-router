@@ -20,7 +20,15 @@ const args='{"city":"杭州"}', call={type:'function_call',id:'fc_call_a',call_i
 const tools=[functionTool];
 const calls=[{id:'call_a',type:'function',function:{name:'weather',arguments:args}}];
 const requests=[];
-for(const [accept,extras] of [
+const serial = process.argv[3] === '--parallel-tool-calls';
+const serialVectors = [
+ ['application/json',{input:'plain',stream:false}],
+ ['application/json',{input:'plain',stream:false,parallel_tool_calls:false}],
+ ['application/json',{input:'weather?',tools,tool_choice:'auto',stream:false}],
+ ['application/json',{input:'weather?',tools,tool_choice:'auto',stream:false,parallel_tool_calls:false}],
+ ['text/event-stream',{input:'weather?',tools,tool_choice:'required',stream:true,parallel_tool_calls:false}]
+];
+for(const [accept,extras] of serial ? serialVectors : [
  ['application/json',{input:'Hello 世界',stream:false}],
  ['text/event-stream',{input:'hello',stream:true,instructions:'Operator text',store:false,max_output_tokens:64}],
  ['application/json',{input:[{role:'developer',content:'be brief'},{type:'message',role:'user',content:[{type:'input_text',text:'hi'}]}]}],
@@ -44,6 +52,10 @@ for(const [accept,extras] of [
  assert.equal(h.get('authorization'),'Bearer fixture-only-key');
  const capture={url,method:'POST',wireAccept:h.get('accept')??'*/*',body:projected};
  assert.equal(capture.url,'https://api.x.ai/v1/chat/completions');requests.push({input,accept,...capture});
+}
+if(serial){
+ console.log(JSON.stringify(requests,null,2));
+ process.exit(0);
 }
 const json=[];
 for(const [text,extra,finish,usage] of [

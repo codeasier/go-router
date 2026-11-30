@@ -127,7 +127,7 @@ func ParseXAIResponses(source []byte) (*ParsedRequest, error) {
 		return nil, ErrRequest
 	}
 	f, ok := requestFields(source)
-	if !ok || !only(f, "model", "input", "instructions", "stream", "store", "max_output_tokens", "tools", "tool_choice") {
+	if !ok || !only(f, "model", "input", "instructions", "stream", "store", "max_output_tokens", "tools", "tool_choice", "parallel_tool_calls") {
 		return nil, ErrRequest
 	}
 	model, ok := textValue(f["model"])
@@ -135,6 +135,10 @@ func ParseXAIResponses(source []byte) (*ParsedRequest, error) {
 		return nil, ErrRequest
 	}
 	if v := f["store"]; v != nil && !bytes.Equal(v, []byte("false")) {
+		return nil, ErrRequest
+	}
+	// Preserve an explicit opt-out, never opt into parallel function calls.
+	if v := f["parallel_tool_calls"]; v != nil && string(v) != "false" {
 		return nil, ErrRequest
 	}
 	messages, ok := inputItems(f["input"])
@@ -151,6 +155,9 @@ func ParseXAIResponses(source []byte) (*ParsedRequest, error) {
 		}
 	}
 	out := responseObject{"model": model, "messages": messages}
+	if f["parallel_tool_calls"] != nil {
+		out["parallel_tool_calls"] = false
+	}
 	declared, ok := responseFunctionTools(f, out)
 	if !ok {
 		return nil, ErrRequest

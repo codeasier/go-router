@@ -49,9 +49,12 @@ the Responses route is absent even if xAI Chat is enabled.
   number, integer or boolean, plus optional descriptions), required names and
   boolean additionalProperties. Unknown schema features are rejected.
   Omit `tool_choice` or use `auto`, `required` or `none`; named choices,
-  parallel calls, custom and hosted tools are not implemented. The router
-  submits declarations and returns the model's proposed call; it **does not
-  execute a function or submit its result**.
+  parallel calls, custom and hosted tools are not implemented. An explicit
+  JSON `"parallel_tool_calls":false` is forwarded unchanged with or without
+  a function declaration. Omission stays omitted; `true`, null, other types,
+  and duplicate keys are rejected before dispatch. The router submits
+  declarations and returns the model's proposed call; it **does not execute
+  a function or submit its result**.
 * The client may send a `function_call` immediately followed by the matching
   `function_call_output` as history (explicit unique call ID; optional matching
   `fc_<call_id>` item ID; object JSON argument string; string result). The

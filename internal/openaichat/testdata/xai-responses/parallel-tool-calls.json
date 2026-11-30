@@ -1,0 +1,276 @@
+[
+  {
+    "input": {
+      "model": "xai/grok-4.7",
+      "input": "plain",
+      "stream": false
+    },
+    "accept": "application/json",
+    "url": "https://api.x.ai/v1/chat/completions",
+    "method": "POST",
+    "wireAccept": "*/*",
+    "body": {
+      "model": "grok-4.7",
+      "stream": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "plain"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "model": "xai/grok-4.7",
+      "input": "plain",
+      "stream": false,
+      "parallel_tool_calls": false
+    },
+    "accept": "application/json",
+    "url": "https://api.x.ai/v1/chat/completions",
+    "method": "POST",
+    "wireAccept": "*/*",
+    "body": {
+      "model": "grok-4.7",
+      "stream": false,
+      "parallel_tool_calls": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "plain"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "model": "xai/grok-4.7",
+      "input": "weather?",
+      "tools": [
+        {
+          "type": "function",
+          "name": "weather",
+          "description": "Local fixture",
+          "strict": true,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": "string",
+                "description": "Name"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "stream": false
+    },
+    "accept": "application/json",
+    "url": "https://api.x.ai/v1/chat/completions",
+    "method": "POST",
+    "wireAccept": "*/*",
+    "body": {
+      "model": "grok-4.7",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "weather",
+            "description": "Local fixture",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "additionalProperties": false
+            },
+            "strict": true
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "stream": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "weather?"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "model": "xai/grok-4.7",
+      "input": "weather?",
+      "tools": [
+        {
+          "type": "function",
+          "name": "weather",
+          "description": "Local fixture",
+          "strict": true,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": "string",
+                "description": "Name"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "stream": false,
+      "parallel_tool_calls": false
+    },
+    "accept": "application/json",
+    "url": "https://api.x.ai/v1/chat/completions",
+    "method": "POST",
+    "wireAccept": "*/*",
+    "body": {
+      "model": "grok-4.7",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "weather",
+            "description": "Local fixture",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "additionalProperties": false
+            },
+            "strict": true
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "stream": false,
+      "parallel_tool_calls": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "weather?"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "model": "xai/grok-4.7",
+      "input": "weather?",
+      "tools": [
+        {
+          "type": "function",
+          "name": "weather",
+          "description": "Local fixture",
+          "strict": true,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": "string",
+                "description": "Name"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "tool_choice": "required",
+      "stream": true,
+      "parallel_tool_calls": false
+    },
+    "accept": "text/event-stream",
+    "url": "https://api.x.ai/v1/chat/completions",
+    "method": "POST",
+    "wireAccept": "text/event-stream",
+    "body": {
+      "model": "grok-4.7",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "weather",
+            "description": "Local fixture",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "additionalProperties": false
+            },
+            "strict": true
+          }
+        }
+      ],
+      "tool_choice": "required",
+      "stream": true,
+      "parallel_tool_calls": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "weather?"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]
