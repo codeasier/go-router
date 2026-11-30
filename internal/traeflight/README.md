@@ -23,6 +23,7 @@ terminals (including provider-declared network_error after partial output),
 leading error classification, redacted stream failures and
 cancellation. A recorded intent is not a settlement/usage/billing receipt.
 A disconnected or incomplete attempt is never silently retried.
+The stream decoder accepts one initial UTF-8 BOM, not a BOM on later frames.
 
 Source oracle: codeasier/9router build/v0.5.123-patch at
 39a793a282629ad8f1bfd6ce703e5dad26be700a. Twelve end-to-end reference
@@ -34,6 +35,9 @@ offline. No transport or credential access is available to the generator.
     node --no-warnings --experimental-vm-modules internal/traeflight/testdata/oracle.mjs /path/to/extracted/9router > /tmp/trae-flight.json
     cmp internal/traeflight/testdata/oracle.json /tmp/trae-flight.json
     go test -race ./internal/traeflight
+
+Use the same generator with `bom` as the final argument to reproduce
+`testdata/stream-bom.json` (initial data, usage, leading errors and a midstream control).
 
 ## Optional local directory snapshot
 
