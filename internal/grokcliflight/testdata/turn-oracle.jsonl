@@ -1,0 +1,9 @@
+{"name":"first","at":0,"raw":{"model":"grok-build","input":[{"type":"message","role":"user","content":"a"}],"session_id":"same-thread"},"count":1,"turn":1}
+{"name":"delta","at":1,"raw":{"model":"grok-build","input":[{"type":"message","role":"user","content":"b"}],"session_id":"same-thread"},"count":1,"turn":2}
+{"name":"full-history","at":2,"raw":{"model":"grok-build","input":[{"type":"message","role":"user","content":"a"},{"type":"message","role":"assistant","content":"reply"},{"type":"message","role":"user","content":"b"},{"type":"message","role":"user","content":"c"},{"type":"message","role":"user","content":"d"},{"type":"message","role":"user","content":"e"}],"session_id":"same-thread"},"count":5,"turn":5}
+{"name":"delta-after-full","at":3,"raw":{"model":"grok-build","input":[{"type":"message","role":"user","content":"f"}],"session_id":"same-thread"},"count":1,"turn":6}
+{"name":"inclusive-ttl","at":7200003,"raw":{"model":"grok-build","input":[{"type":"message","role":"user","content":"g"}],"session_id":"same-thread"},"count":1,"turn":7}
+{"name":"expired","at":14400004,"raw":{"model":"grok-build","input":[{"type":"message","role":"user","content":"h"}],"session_id":"same-thread"},"count":1,"turn":1}
+{"name":"after-filter","at":14400005,"raw":{"model":"grok-build","input":[{"type":"item_reference","role":"user","id":"resp_ignore"},{"type":"reasoning","role":"user","id":"rs_invalid"},{"type":"message","role":"assistant","content":"answer"},{"role":"user","content":"one"}],"session_id":"same-thread"},"count":1,"turn":2}
+{"name":"request-object-cap-restart","sameObject":1,"newObject":2,"cap":5000,"evicted":1,"restarted":1}
+{"name":"session-precedence","order":["raw header","prompt_cache_key","session_id","conversation_id","metadata","connection"],"assistantHistory":"not forwarded to resolver","explicitAcrossConn":"not namespaced"}

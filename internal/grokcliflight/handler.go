@@ -13,6 +13,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -38,6 +39,7 @@ type Handler struct {
 	transport    http.RoundTripper
 	timeout      time.Duration
 	newID        func() string
+	sessions     *SessionTurns
 }
 
 // New binds an immutable local model and credential tuple. The embedding
@@ -142,6 +144,21 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if ctx.Err() != nil {
 		return
 	}
+	var session string
+	var fromInput uint64
+	if h.sessions != nil {
+		fromInput, err = grokcliwire.UserTurns(body)
+		if err != nil {
+			reject(w, 400, "invalid_request")
+			return
+		}
+		session = h.sessions.session(h.scope, sessionHint(fields))
+		if !h.sessions.reserve(session) {
+			reject(w, 409, "session_unavailable")
+			return
+		}
+		defer h.sessions.release(session)
+	}
 	id := h.newID()
 	if err := h.journal.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: h.key.Provider, Model: h.model, ConnectionID: h.scope, Operation: "responses", BodyDigest: sha256.Sum256(body)}); err != nil {
 		reject(w, 503, "journal_unavailable")
@@ -162,6 +179,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out.Header.Set("Content-Type", "application/json")
 	out.Header.Set("Accept", "text/event-stream")
 	out.Header.Set("Accept-Encoding", "identity")
+	if h.sessions != nil {
+		if ctx.Err() != nil {
+			return
+		}
+		out.Header.Set("X-Grok-Session-Id", session)
+		out.Header.Set("X-Grok-Conv-Id", session)
+		out.Header.Set("X-Grok-Req-Id", requestID())
+		out.Header.Set("X-Grok-Turn-Idx", strconv.FormatUint(h.sessions.next(session, fromInput), 10))
+	}
 	resp, err := h.transport.RoundTrip(out) // not Client.Do: never follow Location
 	if err != nil || resp == nil || resp.Body == nil {
 		if resp != nil && resp.Body != nil {

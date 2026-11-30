@@ -23,8 +23,55 @@ a model completion ends the stream, not a bare DONE or EOF. Nonstream clients
 receive the observed completed native response with ID, status and output;
 the handler does not manufacture missing output. Upstream failure/error
 details are sanitized. There is no claim of native Chat conversion,
-account/session affinity & turn allocation, an approved upstream transport,
-live credentials, or whole-provider parity.
+automatic account affinity, an approved upstream transport, live credentials,
+or whole-provider parity. The original constructor sends no continuity
+headers unless an embedding router explicitly supplies the local option below.
+
+## Optional process-local session turns
+
+An already-authorized embedding router can create one `NewSessionTurns()`
+per process and attach it via `WithSessionTurns` to bindings it owns. No
+binary flags, default routes or login configuration are added. The original
+handler is unchanged. The new binding still has a fixed provider, account,
+connection, model, credential manager and transport.
+
+- Count user messages from the finalized native input, not unfiltered
+  history. The initial turn is at least 1. A new request advances to the
+  greater of the input's user message count or the previous turn plus one.
+  This matches the pinned first, delta and full-history behavior. An entry
+  idle more than two hours, evicted by the 5,000-entry LRU, or lost on
+  process restart starts again from the input's count.
+- Use the first valid native body hint among `prompt_cache_key`,
+  `session_id` and `conversation_id`; otherwise use one conversation per
+  connection binding. Trim strings and allow up to 256 ASCII bytes from
+  letters, digits, hyphen, underscore, dot or colon. A process-random keyed
+  derivation scopes the hint (or fallback) to the full provider, account
+  and connection. Opaque session and conversation header IDs match each
+  other; the request ID is new per dispatch. The original prepared body,
+  including any existing `prompt_cache_key`, is not edited by this layer.
+- One attempt per scoped session can be in flight; another receives 409
+  before a journal intent, credential read or transport call. After the
+  journal and bound credential checks, a possible send consumes its turn
+  and does not roll back on a broken stream, cancellation or upstream
+  error. A known attempt ID cannot bypass the journal even after a restart.
+
+This is narrower than the pinned 9router executor: it accepts raw
+conversation headers, metadata user IDs and a workspace fallback; its raw
+explicit session names are not scoped to the connection, and its
+request-object cache can reuse a turn during internal retries. Go does not
+forward or trust those identity cues and does not retry. There are no user,
+device, agent or first-party client fingerprint headers. TTL/eviction resets
+the local turn counter without rotating the opaque Go session ID during that
+process; a new process nonce changes it. This feature is not evidence that a
+real issuer, CLI fingerprint or upstream accepts the optional transport.
+
+Reference reproduction (Node 24, exact pinned local source):
+
+```sh
+node internal/grokcliflight/testdata/turn-oracle.mjs /path/to/pinned-9router \
+  | cmp - internal/grokcliflight/testdata/turn-oracle.jsonl
+go test -race -count=1 ./internal/grokcliflight -run '^TestLocalGrok'
+```
 
 `go test -race -count=1 ./internal/grokcliflight` exercises an HTTP client →
 local handler → TLS loopback upstream path. All 44 request fixtures come from
