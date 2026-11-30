@@ -164,6 +164,7 @@ func frames(ctx context.Context, r io.Reader, emit func(string, []byte) error) e
 	name := ""
 	var data bytes.Buffer
 	lines := 0
+	atStart := true
 	for s.Scan() {
 		if ctx.Err() != nil || lr.N == 0 {
 			return errStream
@@ -171,6 +172,12 @@ func frames(ctx context.Context, r io.Reader, emit func(string, []byte) error) e
 		line := s.Bytes()
 		if len(line) > maxEvent || !utf8.Valid(line) {
 			return errStream
+		}
+		if atStart {
+			// Match the pinned UTF-8 TextDecoder: a single initial BOM is
+			// an encoding signature, not part of the first SSE field name.
+			line = bytes.TrimPrefix(line, []byte("\ufeff"))
+			atStart = false
 		}
 		if len(line) == 0 {
 			if lines > 0 {

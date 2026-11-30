@@ -16,6 +16,50 @@ const stub=(k,v)=>new vm.SyntheticModule([k],function(){this.setExport(k,v)},{co
 const deps=new Map([['./traeRoutes.js',routes],['crypto',stub('default',{randomUUID:()=> '00000000-0000-4000-8000-000000000000'})],['../utils/proxyFetch.js',stub('proxyAwareFetch',()=>{throw Error('no transport')})]]);
 await solo.link(s=>{if(!deps.has(s))throw Error('unexpected import');return deps.get(s)});await solo.evaluate();
 const f=solo.namespace, out=[];
+// Fixed SSE boundary vectors: a UTF-8 BOM at the start, never in midstream.
+// Run the same preflight/error classification, bridge and aggregation used
+// by TraeSoloExecutor; no provider HTTP or supplier identity executes.
+if (process.argv[3] === 'bom') {
+ const enc=new TextEncoder();
+ const blank='\r\n\r\n', prefix='\uFEFF';
+ const first='data: {"response":"first","reasoning_content":"R"}'+blank;
+ const usage='event: token_usage\r\ndata: {"prompt_tokens":0,"completion_tokens":3}'+blank;
+ const done='event: done\r\ndata: {"finish_reason":"stop"}'+blank;
+ const fail='event: error\r\ndata: {"code":4017,"response":null,"message":"fixture-private-error"}'+blank;
+ const frames=[
+  ['first-data',prefix+first+done],
+  ['first-usage',prefix+usage+first+done],
+  ['named-leading-error',prefix+fail+done],
+  ['midstream-bom',first+prefix+usage+done],
+ ];
+ const channel=f.TRAE_CHANNELS.cn[1], wireModel='pinned-config';
+ const catalog=[]; const ids=new Map();
+ f.collectTraeModels([{config_name:wireModel,display_config:{display_name:'m1'}}],channel,ids);
+ catalog.push(...ids.values());
+ for (const lane of ['trae','trae-enterprise']) for (const stream of [false,true]) {
+  const req={model:'m1',messages:[{role:'user',content:'hello'}],stream};
+  const route=f.traeRoute(lane);
+  const envelope=f.prepareSoloBody(req,{wire:f.resolveWireTarget(catalog,req.model),enterprise:route.enterprise});
+  if(envelope.session_id)envelope.session_id='uuidv4';
+  for (const [name,wire] of frames) {
+   const opened=await f.separateLeadingTraeFailure(new Response(enc.encode(wire)));
+   const vector={name,lane,req,wire,channel,endpoint:route.chatBase+f.TRAE_CHAT_PATH,envelope};
+   if(opened.failure) {
+    out.push({...vector,status:f.classifyTraeFailure(opened.failure).status});
+    continue;
+   }
+   const framed=await f.bridgeTraeStream(opened.stream,envelope.model).text();
+   if(!framed.endsWith('data: [DONE]\n\n'))throw Error('missing reference terminal');
+   const norm=({id,created,...rest})=>rest;
+   const expected=stream?framed.split('\n').filter(line=>line.startsWith('data: {')).map(line=>norm(JSON.parse(line.slice(6))))
+      :[norm(f.aggregateChatCompletion(framed,envelope.model).completion)];
+   out.push({...vector,status:200,expected});
+  }
+ }
+ console.log("[\n"+out.map(v=>JSON.stringify(v)).join(",\n")+"\n]");
+ process.exit(0);
+}
+
 // Optional fixed directory oracle, independent of the default text vectors.
 if (process.argv[3] === 'catalog') {
  const r=(id,name,usage='',remote=null)=>({id,name,usage,remote});
