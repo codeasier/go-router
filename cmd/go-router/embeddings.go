@@ -43,7 +43,7 @@ func embeddingMode(f *flag.FlagSet) (bool, error) {
 			}
 		} else {
 			switch v.Name {
-			case "generic-chat-provider", "generic-chat-base-url", "generic-chat-models", "generic-chat-journal":
+			case "generic-chat-provider", "generic-chat-base-url", "generic-chat-models", "generic-chat-journal", "volce-chat-models":
 				if v.Value.String() == "" {
 					invalid = true
 				}
@@ -54,19 +54,24 @@ func embeddingMode(f *flag.FlagSet) (bool, error) {
 		}
 	})
 	if enabled && (invalid || other || f.NArg() != 0) {
-		return false, errors.New("Embeddings requires nonempty options and can only be combined with fully configured generic Chat")
+		return false, errors.New("Embeddings requires nonempty options and can only be combined with fully configured generic Chat or native VolceAPI Chat")
 	}
 	return enabled, nil
 }
 
-type genericChatFlags struct {
+type embeddingChatFlags struct {
 	provider, models, base, journal string
 	headersJSON                     *string
+	volceModels                     string
 }
 
-func prepareEmbeddings(addr string, o embeddingOptions, chat *genericChatFlags) (*server.Server, func(), error) {
+func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags) (*server.Server, func(), error) {
 	if _, ok := os.LookupEnv("GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL"); ok {
 		return nil, nil, errors.New("Embeddings does not support the generic Chat strict proxy")
+	}
+	if chat != nil && chat.volceModels != "" &&
+		(chat.provider != "" || chat.models != "" || chat.base != "" || chat.headersJSON != nil) {
+		return nil, nil, errors.New("Embeddings cannot combine generic and native VolceAPI Chat")
 	}
 	key := os.Getenv("GO_ROUTER_EMBEDDINGS_KEY")
 	if o.journal == "" || key == "" || strings.Contains(o.route.BaseURL, key) {
@@ -110,31 +115,33 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *genericChatFlags) 
 			cleanup()
 			return nil, nil, errors.New("Chat and Embeddings require separate journals")
 		}
-		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, "", "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil, false)
+		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, chat.volceModels, "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil, false)
 		if err != nil {
 			cleanup()
 			return nil, nil, err
 		}
 		closeEmbedding := cleanup
 		cleanup = func() { closeChat(); closeEmbedding() }
-		// Both adapters validated these exact, case-sensitive configured IDs.
-		// Only their POST handlers are delegated; discovery is owned here.
+		// Discovery projects the same canonical model IDs the built handlers
+		// accept. Only the inference endpoints, not discovery, are delegated.
 		chatKey := os.Getenv("GO_ROUTER_GENERIC_CHAT_KEY")
+		if chat.volceModels != "" {
+			chatKey = os.Getenv("GO_ROUTER_VOLCE_CHAT_KEY")
+		}
 		if strings.Contains(embeddingID, chatKey) || strings.Contains(o.route.ConnectionID, chatKey) || strings.Contains(o.route.UpstreamModel, chatKey) || strings.Contains(o.route.BaseURL, chatKey) || strings.Contains(chat.base, key) {
 			cleanup()
 			return nil, nil, errors.New("credential overlaps with route configuration")
 		}
-		for _, name := range strings.Split(chat.models, ",") {
-			id := chat.provider + "/" + name
-			if id == embeddingID {
+		for _, model := range routes.Models() {
+			if model.ID == embeddingID {
 				cleanup()
 				return nil, nil, errors.New("duplicate qualified Chat and Embeddings model ID")
 			}
-			if strings.Contains(id, key) {
+			if strings.Contains(model.ID, key) {
 				cleanup()
 				return nil, nil, errors.New("credential overlaps with route configuration")
 			}
-			models = append(models, publicModel{id, "model", chat.provider})
+			models = append(models, publicModel{model.ID, "model", model.ProviderID})
 		}
 		slices.SortFunc(models, func(a, b publicModel) int { return strings.Compare(a.ID, b.ID) })
 		mux.Handle("POST /v1/chat/completions", routes)

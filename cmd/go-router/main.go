@@ -117,9 +117,12 @@ func run() int {
 		return 1
 	}
 	if embeddingsEnabled {
-		var chat *genericChatFlags
-		if genericEnabled || *genericJournal != "" {
-			chat = &genericChatFlags{*genericProvider, *genericModels, *genericBase, *genericJournal, headersJSON}
+		var chat *embeddingChatFlags
+		if genericEnabled || *genericJournal != "" || *volceModels != "" {
+			chat = &embeddingChatFlags{
+				provider: *genericProvider, models: *genericModels, base: *genericBase,
+				journal: *genericJournal, headersJSON: headersJSON, volceModels: *volceModels,
+			}
 		}
 		pilot, cleanup, err := prepareEmbeddings(*addr, embeddings, chat)
 		if err != nil {

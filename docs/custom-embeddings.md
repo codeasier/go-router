@@ -3,9 +3,10 @@
 The stock `go-router` executable can list one configured model and serve
 `POST /v1/embeddings` with one static-key HTTPS upstream. It runs without a
 dashboard. Embeddings flags alone enable only Embeddings. With explicit
-generic Chat configuration, the **same process and listener** can also serve
-Chat. Nothing is enabled by an environment key alone; Messages, media,
-management and live configuration reload are not part of this mode.
+generic or native VolceAPI Chat configuration, the **same process and
+listener** can also serve Chat. Nothing is enabled by an environment key
+alone; Messages, media, management and live configuration reload are not
+part of this mode.
 
 Use a trusted local host. The listener requires an exact numeric loopback
 address and port, rejects a different Host and rejects browser Origin headers.
@@ -80,8 +81,36 @@ identical qualified model ID or shared journal refuses startup. One local
 or credential has been tested live. Each request still uses only its own
 credential, HTTPS origin, operation-specific limits and journal; generic
 operator headers apply only to Chat. No retry, cross-route fallback or resume
-on restart. Native Chat flags, strict proxy (even set empty), management and
-synthetic modes are deliberately not accepted in combination with Embeddings.
+on restart. Strict proxy (even set empty), management and synthetic modes
+cannot be combined with Embeddings.
+
+## Serve native VolceAPI Chat and custom Embeddings on the same port
+
+Use `GO_ROUTER_VOLCE_CHAT_KEY` for Chat, `GO_ROUTER_EMBEDDINGS_KEY` for
+Embeddings, and two different initialized journals. For example:
+
+```sh
+mkdir -m 700 "$HOME/go-router-volce-journal"
+go-router -init-provider-journal "$HOME/go-router-volce-journal"
+go-router -addr 127.0.0.1:20128 \
+  -volce-chat-models kimi-k3 \
+  -generic-chat-journal "$HOME/go-router-volce-journal" \
+  -embeddings-provider custom-embedding-demo -embeddings-model alias \
+  -embeddings-upstream-model upstream-embed -embeddings-connection emb-1 \
+  -embeddings-base-url https://vectors.example/v1 \
+  -embeddings-journal "$HOME/go-router-embedding-journal"
+```
+
+`/v1/models` lists both `custom-embedding-demo/alias` and
+`volceapi/kimi-k3` in sorted order. Use the exact VolceAPI ID only with
+`POST /v1/chat/completions` and the exact vector ID only with
+`POST /v1/embeddings`. Native Chat keeps the fixed VolceAPI endpoint and
+its existing Chat JSON/SSE behavior. There is no VolceAPI host or header
+override. Generic Chat flags (apart from the shared Chat journal flag),
+other native Chat providers, OAuth, and extra serving modes cannot be
+added to this combination. For either standalone mode, omit all launch
+options for the other lane. A request failure or cancellation cannot
+trigger the other operation as a fallback.
 
 **Verification:** the Linux subprocess test builds `./cmd/go-router`, starts
 it against an isolated TLS fixture and checks the public endpoints. It compares
@@ -91,6 +120,11 @@ forwarded bodies, no-send errors, and preservation of response/usage fields.
 Cancellation, default-off behavior, untrusted TLS and no startup replay are
 also checked. A two-origin subprocess case tests simultaneous Chat and Embeddings,
 model/credential isolation, independent durable intents and no startup replay.
+For VolceAPI coexistence, the stock subprocess verifies selection and
+catalog without making a provider request. A separate test-only build
+maps just the fixed Chat authority to an isolated loopback TLS origin;
+the composed handlers exercise independent TLS origins and journals,
+JSON/SSE, cross-operation model rejection, and error/cancellation isolation.
 This is not a live supplier run, a multi-model pool, media
 support or durable usage settlement. See the
 [handler contract](../internal/embeddingflight/README.md).

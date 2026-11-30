@@ -25,6 +25,24 @@ type journal interface {
 	RecordIntent(attemptlog.Intent) error
 }
 
+// Routes serves a validated Chat snapshot. Models returns the exact canonical
+// routes handled by this instance, rather than re-parsing launch options.
+type Routes interface {
+	http.Handler
+	Models() []catalog.Model
+}
+
+type routeSnapshot struct {
+	handler  http.Handler
+	registry *catalog.Registry
+}
+
+func (r *routeSnapshot) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	r.handler.ServeHTTP(w, req)
+}
+
+func (r *routeSnapshot) Models() []catalog.Model { return r.registry.List() }
+
 // New serves one operator-configured Chat connection with an immutable catalog
 // and no fallback or retry. The caller owns the listener and journal lifetime.
 func New(provider string, names []string, baseURL, key string, log journal) (http.Handler, error) {
@@ -43,7 +61,7 @@ func (ChatOptions) GoString() string { return "generic Chat options (redacted)" 
 
 // NewConfigured selects headers and transport for the same fixed Chat
 // connection. No request, model or client header may modify these options.
-func NewConfigured(provider string, names []string, baseURL, key string, log journal, options ChatOptions) (http.Handler, error) {
+func NewConfigured(provider string, names []string, baseURL, key string, log journal, options ChatOptions) (Routes, error) {
 	c, err := GenericConfigured(provider, names, baseURL, key, options.HeadersJSON)
 	if err != nil {
 		return nil, err
@@ -180,7 +198,7 @@ func (c Connection) prepareChat(model string, input *openaichat.ParsedRequest, h
 	return c.prepare(model, input, headers.Values("Accept"))
 }
 
-func NewConnections(log journal, connections ...Connection) (http.Handler, error) {
+func NewConnections(log journal, connections ...Connection) (Routes, error) {
 	return connectionRoutes(log, chatTransport(), 30*time.Second, connections...)
 }
 
@@ -192,7 +210,7 @@ func routes(provider string, names []string, baseURL, key string, log journal, t
 	return connectionRoutes(log, transport, timeout, c)
 }
 
-func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Duration, connections ...Connection) (http.Handler, error) {
+func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Duration, connections ...Connection) (Routes, error) {
 	if log == nil || transport == nil || len(connections) == 0 || len(connections) > 16 || timeout <= 0 {
 		return nil, errors.New("invalid Chat connections")
 	}
@@ -403,7 +421,7 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 	if byID["xai"].xaiResponses {
 		mux.HandleFunc("POST /v1/responses", dispatch)
 	}
-	return mux, nil
+	return &routeSnapshot{handler: mux, registry: registry}, nil
 }
 
 func reply(w http.ResponseWriter, status int, value any) {
