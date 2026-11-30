@@ -21,6 +21,18 @@ Client-visible IDs and timestamps are local. Native final reason is the
 terminal event; premature EOF never emits a success terminal. No retry or
 alternate identity/transport occurs.
 
+A trusted exchange can return `ObservedExchangeFailure` directly with no
+stream. The adapter must already have verified the response shape and
+projected it to structured `antigravitywire.QuotaHint` from the same status
+and observation time. A bare 429 request rejection becomes a generic 400;
+a future structured reset preserves the observed 409 or 429. Unclassified,
+contradictory, wrapped, timed-out, and stream-plus-error failures remain
+generic 502. Reset time, upstream error text and headers (including
+`Retry-After`) are never returned. This is status translation only, not
+quota management, account lock, retry, or fallback. Late stream failures
+keep the same terminal behavior. No adapter or HTTP error-body reader is
+registered here.
+
 Validation: `go test -race ./internal/antigravityflight`. The loopback tests
 exercise the exact HTTP path and recover the dispatched digest by reopening a
 real journal. Other tests cover cancellation and closure, failures without
