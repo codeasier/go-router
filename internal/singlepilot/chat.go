@@ -52,8 +52,9 @@ func New(provider string, names []string, baseURL, key string, log journal) (htt
 // ChatOptions is an explicit operator snapshot. A nil value leaves its
 // feature disabled; present-but-empty configuration is not a fallback.
 type ChatOptions struct {
-	StrictProxy *string
-	HeadersJSON *string
+	StrictProxy  *string
+	HeadersJSON  *string
+	ModelAliases []ChatAlias
 }
 
 func (ChatOptions) String() string   { return "generic Chat options (redacted)" }
@@ -76,7 +77,7 @@ func NewConfigured(provider string, names []string, baseURL, key string, log jou
 	} else {
 		transport = chatTransport()
 	}
-	return connectionRoutes(log, transport, 30*time.Second, c)
+	return connectionRoutesWithAliases(log, transport, 30*time.Second, options.ModelAliases, c)
 }
 
 const (
@@ -202,6 +203,11 @@ func NewConnections(log journal, connections ...Connection) (Routes, error) {
 	return connectionRoutes(log, chatTransport(), 30*time.Second, connections...)
 }
 
+// NewConnectionsWithAliases adds a Chat-only lookup over immutable connections.
+func NewConnectionsWithAliases(log journal, aliases []ChatAlias, connections ...Connection) (Routes, error) {
+	return connectionRoutesWithAliases(log, chatTransport(), 30*time.Second, aliases, connections...)
+}
+
 func routes(provider string, names []string, baseURL, key string, log journal, transport http.RoundTripper, timeout time.Duration) (http.Handler, error) {
 	c, err := Generic(provider, names, baseURL, key)
 	if err != nil {
@@ -211,6 +217,10 @@ func routes(provider string, names []string, baseURL, key string, log journal, t
 }
 
 func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Duration, connections ...Connection) (Routes, error) {
+	return connectionRoutesWithAliases(log, transport, timeout, nil, connections...)
+}
+
+func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeout time.Duration, definitions []ChatAlias, connections ...Connection) (Routes, error) {
 	if log == nil || transport == nil || len(connections) == 0 || len(connections) > 16 || timeout <= 0 {
 		return nil, errors.New("invalid Chat connections")
 	}
@@ -268,6 +278,10 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 	if err != nil {
 		return nil, err
 	}
+	aliases, err := validateChatAliases(registry, definitions, connections)
+	if err != nil {
+		return nil, err
+	}
 	type listedModel struct {
 		ID      string `json:"id"`
 		Object  string `json:"object"`
@@ -320,10 +334,13 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 			reject(w, 400, "invalid Chat body")
 			return
 		}
-		model, err := registry.Lookup(input.Model())
-		if err != nil {
-			reject(w, 404, "unknown model")
-			return
+		model, aliased := aliases[input.Model()]
+		if responses || !aliased {
+			model, err = registry.Lookup(input.Model())
+			if err != nil {
+				reject(w, 404, "unknown model")
+				return
+			}
 		}
 		connection := byID[model.ProviderID]
 		if responses && !connection.xaiResponses {
