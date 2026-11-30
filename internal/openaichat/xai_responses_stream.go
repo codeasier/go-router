@@ -11,15 +11,16 @@ import (
 // item.done and response.completed snapshots; a truncated stream never gets a
 // success terminal, even if we already relayed text.
 type textStream struct {
-	declared         string
-	call             *functionStream
-	fallbackID       int64
-	created          int64
-	seq, budget      int
-	id               string
-	started, stopped bool
-	text             strings.Builder
-	usage            responseObject
+	declared           string
+	call               *functionStream
+	fallbackID         int64
+	created            int64
+	seq, budget        int
+	id                 string
+	started, stopped   bool
+	discardedReasoning bool
+	text               strings.Builder
+	usage              responseObject
 }
 
 func (s *textStream) send(kind string, payload responseObject, sink func([]byte) error) error {
@@ -108,10 +109,18 @@ func (s *textStream) consume(raw []byte, sink func([]byte) error) error {
 	if !ok || !only(d, "role", "content", "refusal", "tool_calls", "reasoning_content", "reasoning") || !noRefusal(d) {
 		return ErrInvalidResponse
 	}
-	for _, k := range []string{"reasoning_content", "reasoning"} {
-		if v := d[k]; v != nil && string(v) != "null" && string(v) != `""` {
+	if v := d["reasoning"]; nonNullResponseDelta(v) && string(v) != `""` {
+		return ErrInvalidResponse
+	}
+	discardReasoning := false
+	if v := d["reasoning_content"]; nonNullResponseDelta(v) && string(v) != `""` {
+		// The bounded, validated JSON permits checking the type without
+		// decoding, storing, or returning the opaque upstream text.
+		// Keep the existing function-call lane's admission unchanged.
+		if v[0] != '"' || s.declared != "" {
 			return ErrInvalidResponse
 		}
+		discardReasoning = true
 	}
 	if v := d["role"]; v != nil && (s.declared == "" || nonNullResponseDelta(v)) {
 		if role, ok := textValue(v); !ok || role != "assistant" {
@@ -139,6 +148,15 @@ func (s *textStream) consume(raw []byte, sink func([]byte) error) error {
 	}
 	if finish != "" && (finish == "tool_calls") != (s.call != nil || call != nil) {
 		return ErrInvalidResponse
+	}
+	if discardReasoning {
+		s.discardedReasoning = true
+		if content == "" && finish == "" {
+			return nil // Do not start a client stream for opaque data alone.
+		}
+	}
+	if finish != "" && s.discardedReasoning && s.text.Len() == 0 && content == "" {
+		return ErrIncompleteSSE
 	}
 	if !s.started {
 		id, _ := textValue(f["id"])

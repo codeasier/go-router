@@ -137,7 +137,7 @@ func TestXAIResponsesStrictSubsets(t *testing.T) {
 		s := textStream{created: 99, budget: 64 << 10}
 		return s.consume([]byte(data), func([]byte) error { return nil })
 	}
-	for _, data := range []string{`[DONE]`, `{"object":"chat.completion.chunk","choices":[{"delta":{"tool_calls":[{"index":0}]}}]}`, `{"object":"chat.completion.chunk","choices":[{"delta":{"reasoning_content":"x"}}]}`, `{"object":"chat.completion.chunk","choices":[{"delta":{"content":"<think>x"}}]}`, `{"object":"chat.completion.chunk","choices":[{"delta":{"content":"a","content":"b"}}]}`, `{"object":"chat.completion.chunk","choices":[],"usage":{}}`} {
+	for _, data := range []string{`[DONE]`, `{"object":"chat.completion.chunk","choices":[{"delta":{"tool_calls":[{"index":0}]}}]}`, `{"object":"chat.completion.chunk","choices":[{"delta":{"reasoning_content":{}}}]}`, `{"object":"chat.completion.chunk","choices":[{"delta":{"content":"<think>x"}}]}`, `{"object":"chat.completion.chunk","choices":[{"delta":{"content":"a","content":"b"}}]}`, `{"object":"chat.completion.chunk","choices":[],"usage":{}}`} {
 		if stop(data) == nil {
 			t.Fatalf("accepted %s", data)
 		}

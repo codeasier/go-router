@@ -30,6 +30,8 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 	const chunk = `{"id":"chatcmpl-sample","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":null}]}`
 	const stop = `{"id":"chatcmpl-sample","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`
 	const sensitive = "do-not-forward-remote-detail"
+	const opaque = `{"id":"chatcmpl-sample","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"do-not-forward-remote-detail","content":null}}]}`
+	const usage = `{"id":"chatcmpl-sample","object":"chat.completion.chunk","choices":[],"usage":{"prompt_tokens":7,"completion_tokens":3,"total_tokens":10}}`
 	// These are captures from the pinned, non-networking reference generator.
 	var source struct {
 		Requests []struct{ Input, Body json.RawMessage }
@@ -73,6 +75,7 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 	var calls atomic.Int32
 	records := make(chan attemptlog.Intent, 10)
 	hold, canceled := make(chan struct{}), make(chan struct{})
+	opaqueSent, opaqueCanceled := make(chan struct{}), make(chan struct{})
 	peer := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n := calls.Add(1)
 		b, err := io.ReadAll(r.Body)
@@ -197,6 +200,30 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 			} else if n != 21 {
 				io.WriteString(w, "data: [DONE]\n\n")
 			}
+		case 28, 29, 30, 31:
+			w.Header().Set("Content-Type", "text/event-stream")
+			io.WriteString(w, "data: "+opaque+"\n\n")
+			if n == 31 {
+				w.(http.Flusher).Flush()
+				close(opaqueSent)
+				select {
+				case <-r.Context().Done():
+					close(opaqueCanceled)
+				case <-time.After(4 * time.Second):
+					t.Error("opaque-only upstream was not canceled")
+				}
+				return
+			}
+			if n == 28 || n == 30 {
+				io.WriteString(w, "data: "+chunk+"\n\n")
+			}
+			if n == 28 || n == 29 {
+				io.WriteString(w, "data: "+stop+"\n\n")
+			}
+			if n == 28 {
+				io.WriteString(w, "data: "+usage+"\n\n")
+			}
+			io.WriteString(w, "data: [DONE]\n\n")
 		default:
 			t.Error("extra upstream POST")
 			w.WriteHeader(500)
@@ -392,7 +419,42 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 		check(string(tc.Input), 200, want, "[DONE]")
 	}
 	check(string(serial[3].Input), 502, "invalid", "call_b")
-	if n := calls.Load(); n != 27 || len(records) != 0 {
+	// A public answer still uses the existing named events and the observed
+	// usage trailer; the suppressed fixture text never appears in any body.
+	check(valid+`"stream":true}`, 200, "response.completed", "reasoning_summary")
+	check(valid+`"stream":true}`, 502, "invalid upstream", "response.completed")
+	check(valid+`"stream":true}`, 200, "response.output_text.delta", "response.completed")
+
+	ctxOpaque, cancelOpaque := context.WithCancel(t.Context())
+	defer cancelOpaque()
+	ended := make(chan error, 1)
+	go func() {
+		r, err := submit(ctxOpaque, valid+`"stream":true}`)
+		if r != nil {
+			r.Body.Close()
+		}
+		ended <- err
+	}()
+	select {
+	case <-opaqueSent:
+	case <-time.After(2 * time.Second):
+		t.Fatal("local fixture did not send the opaque chunk")
+	}
+	cancelOpaque()
+	select {
+	case <-opaqueCanceled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("cancellation did not close the upstream request")
+	}
+	select {
+	case err := <-ended:
+		if err == nil {
+			t.Fatal("opened a public stream for opaque text")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("canceled client did not return")
+	}
+	if n := calls.Load(); n != 31 || len(records) != 0 {
 		t.Fatalf("calls %d, leftover intents %d", n, len(records))
 	}
 }

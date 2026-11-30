@@ -37,11 +37,16 @@ the Responses route is absent even if xAI Chat is enabled.
   maps a text reasoning summary, and follows the reference's client-facing
   input-token buffer; **not** billed or observed usage. SSE supports text
   deltas, item/content boundaries, an optional real usage trailer and the
-  completed snapshot. Streaming reasoning, media and resumability
-  are not implemented. A truncated stream can contain delivered deltas but
-  **never** a successful terminal; require both a finish chunk and a complete
-  upstream `[DONE]` frame. This is intentionally stricter than the reference's
-  timeout/EOF fallback. Do not treat it as complete xAI provider parity.
+  completed snapshot. In the text-only SSE lane, bounded JSON strings in
+  the upstream Chat `reasoning_content` delta are discarded, never decoded
+  as text or emitted as summaries. A reasoning-only turn cannot complete.
+  The alias `reasoning` still rejects nonempty values, and the function-call
+  lane is unchanged. Streaming reasoning, media and resumability are not
+  implemented. A truncated stream can contain delivered deltas but **never**
+  a successful terminal; require both a finish chunk and a complete upstream
+  `[DONE]` frame. Dropping rather than relaying reasoning and refusing
+  timeout/EOF completion are intentional deviations from the pinned
+  reference. Do not treat this as complete xAI provider parity.
 * Function calls (data only): declare one flat Responses function with
   `type:"function"`, a 1–64 character ASCII letter/digit/underscore/hyphen
   name, and optional description, boolean strict and object parameters.
