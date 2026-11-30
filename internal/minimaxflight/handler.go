@@ -105,7 +105,7 @@ func failure(w http.ResponseWriter, code int, kind string) {
 func writeFailure(w http.ResponseWriter, code int, kind, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	// Only fixed local strings reach this response. No upstream bodies/headers.
+	// Only fixed local strings reach the error body.
 	detail := map[string]string{"type": kind}
 	if message != "" {
 		detail["message"] = message
@@ -283,9 +283,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if rewritten {
 				// Preserve the native quota error contract, not the provider's
 				// potentially sensitive suffix (message, account, or balance).
+				if mapped == http.StatusTooManyRequests {
+					setRetryAfterHint(w, resp.Header)
+				}
 				writeFailure(w, mapped, "rate_limit_error", "usage limit reached")
 				return
 			}
+		}
+		if code == http.StatusTooManyRequests {
+			setRetryAfterHint(w, resp.Header)
 		}
 		failure(w, code, "upstream_refused")
 		return

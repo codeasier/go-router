@@ -19,8 +19,15 @@ failure the HTTP response is aborted without a fabricated terminal event or
 settlement. Caller cancellation terminates upstream I/O. A known refusal
 returns a sanitized error. A quota-related provider 402/403 becomes a native
 429 `rate_limit_error` with a fixed `usage limit reached` message; the upstream
-message is not copied. A transport failure after intent is unknown. Do not automatically reissue
-inference with a fresh attempt ID. Exact-ID reuse (including after reopening
+message is not copied. A native 429 keeps its existing generic error body.
+Both kinds of 429 can carry one validated, unchanged upstream `Retry-After`:
+one to ten ASCII digits for 0–2,592,000 seconds, or a canonical GMT HTTP-date
+strictly in the future and at most 30 days away. The local clock validates
+dates. Missing, repeated, joined or malformed values are omitted. This is
+stricter than the pinned reference's header allowlist; other upstream headers
+and its separate all-accounts cooldown are not copied or synthesized. A hint
+does not schedule a retry or change the account. A transport failure after
+intent is unknown. Do not automatically reissue inference with a fresh attempt ID. Exact-ID reuse (including after reopening
 the journal) is refused. The journal cannot deduplicate independent client
 requests and is not billing settlement.
 
@@ -28,9 +35,9 @@ requests and is not billing settlement.
 
 Run `go test -race -count=1 ./internal/minimaxflight ./internal/minimaxcodewire`
 on Linux/macOS with an owner-only local filesystem supporting the journal.
-The tests enter through HTTP; one uses a real loopback client against a
-loopback router and a separately verified local TLS upstream for success and
-disconnect. No external DNS, vendor connections or real tokens are required.
+The tests enter through HTTP. Real loopback clients against the router and a
+separately verified local TLS upstream cover success, disconnect and refusal
+hints. No external DNS, vendor connections or real tokens are required.
 
 | Evidence | Covered |
 | --- | --- |
