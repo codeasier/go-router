@@ -39,6 +39,7 @@ func TestEmbeddingsExecutable(t *testing.T) {
 	}
 
 	t.Run("generic-chat-coexists", func(t *testing.T) { testGenericChatAndEmbeddings(t, bin) })
+	t.Run("volce-chat-coexists", func(t *testing.T) { testVolceChatAndEmbeddings(t, bin) })
 
 	journal := filepath.Join(tmp, "journal")
 	if err := os.Mkdir(journal, 0700); err != nil {
@@ -195,7 +196,7 @@ func TestEmbeddingsExecutable(t *testing.T) {
 	}
 	for name, bad := range map[string][]string{
 		"invalid-loopback-port": append([]string{"-addr", "127.0.0.1:0"}, args...),
-		"chat-mode":             append(append([]string{"-addr", freeAddr()}, args...), "-volce-chat-models", "chat-only"),
+		"unsupported-chat-mode": append(append([]string{"-addr", freeAddr()}, args...), "-xai-chat-models", "chat-only"),
 		"empty-init":            {"-init-provider-journal", ""},
 		"explicit-empty":        {"-embeddings-model", ""},
 		"incomplete":            {"-addr", freeAddr(), "-embeddings-provider", "custom-embedding-demo"},

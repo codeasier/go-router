@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"net/http"
 	"os"
 	"strings"
 
@@ -28,7 +27,7 @@ func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, regio
 	return srv, cleanup, nil
 }
 
-func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool) (http.Handler, func(), error) {
+func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool) (singlepilot.Routes, func(), error) {
 	generic := provider != "" || models != "" || base != ""
 	native := volce != "" || xai != "" || xiaomi != "" || openCode.models != "" || xaiOAuth != nil
 	if xaiResponses && (xai == "" || xaiOAuth != nil) {
@@ -77,7 +76,7 @@ func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir st
 	if generic {
 		names, key = strings.Split(models, ","), os.Getenv("GO_ROUTER_GENERIC_CHAT_KEY")
 	}
-	var routes http.Handler
+	var routes singlepilot.Routes
 	if !native {
 		routes, err = singlepilot.NewConfigured(provider, names, base, key, journal, options)
 	} else {

@@ -321,7 +321,7 @@ func TestCoexistFailureReleasesBothJournals(t *testing.T) {
 	}
 	o := embeddingOptions{route: embeddingflight.Route{Provider: provider, Model: "embed", ConnectionID: "emb-node", BaseURL: "https://embed.invalid/v1"}, journal: dirs[1]}
 	for _, tc := range []struct{ model, addr, reason string }{{"embed", "127.0.0.1:2", "duplicate qualified"}, {"chat", "127.0.0.1:0", "numeric loopback"}} {
-		c := genericChatFlags{provider, tc.model, "https://chat.invalid/v1", dirs[0], nil}
+		c := embeddingChatFlags{provider: provider, models: tc.model, base: "https://chat.invalid/v1", journal: dirs[0]}
 		s, cleanup, err := prepareEmbeddings(tc.addr, o, &c)
 		if s != nil || cleanup != nil || err == nil || !strings.Contains(err.Error(), tc.reason) {
 			t.Fatal("unexpected startup result", err)
