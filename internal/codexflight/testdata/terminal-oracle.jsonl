@@ -1,0 +1,14 @@
+{"name":"native-fallback-disabled","outcome":"unread original stream returned"}
+{"name":"response.reasoning_summary_text.delta","outcome":"live"}
+{"name":"response.reasoning_text.delta","outcome":"live"}
+{"name":"response.output_text.delta","outcome":"content"}
+{"name":"response.function_call_arguments.delta","outcome":"content"}
+{"name":"overload","outcome":"503 with fixture retries disabled"}
+{"name":"capacity","outcome":"account-fallback cue"}
+{"name":"output-containing-marker","outcome":"503 with fixture retries disabled"}
+{"name":"empty-sse","outcome":"empty-candidate"}
+{"name":"done-only","outcome":"empty-candidate"}
+{"name":"empty-completed","outcome":"empty-candidate"}
+{"name":"content-filter","outcome":"empty-no-retry"}
+{"name":"json-combo","outcome":"Chat empty/incomplete only; reasoning/tool retained, Responses output[] not inspected"}
+{"name":"cancel-during-codex-peek","outcome":"one body canceled; no retry"}
