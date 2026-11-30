@@ -89,7 +89,14 @@ func newHandler(model, connection string, record func(attemptlog.Intent) error, 
 				_ = rc.Close()
 			}
 			if r.Context().Err() == nil {
-				fail(w, http.StatusBadGateway)
+				code := http.StatusBadGateway
+				// Only a directly returned, pre-stream observation may
+				// classify the failure. Do not walk wrappers or infer
+				// a status from a stream, arbitrary error, or timeout.
+				if rejection, ok := e.(exchangeFailure); ok && rc == nil && ctx.Err() == nil {
+					code = rejection.code
+				}
+				fail(w, code)
 			}
 			return
 		}
