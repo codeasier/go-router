@@ -15,6 +15,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/embeddingflight"
 	"github.com/codeasier/go-router/internal/server"
+	"github.com/codeasier/go-router/internal/singlepilot"
 )
 
 type embeddingOptions struct {
@@ -43,7 +44,7 @@ func embeddingMode(f *flag.FlagSet) (bool, error) {
 			}
 		} else {
 			switch v.Name {
-			case "generic-chat-provider", "generic-chat-base-url", "generic-chat-models", "generic-chat-journal", "volce-chat-models":
+			case "generic-chat-provider", "generic-chat-base-url", "generic-chat-models", "generic-chat-journal", "volce-chat-models", "chat-model-alias":
 				if v.Value.String() == "" {
 					invalid = true
 				}
@@ -63,6 +64,7 @@ type embeddingChatFlags struct {
 	provider, models, base, journal string
 	headersJSON                     *string
 	volceModels                     string
+	aliases                         []singlepilot.ChatAlias
 }
 
 func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags) (*server.Server, func(), error) {
@@ -115,7 +117,7 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags
 			cleanup()
 			return nil, nil, errors.New("Chat and Embeddings require separate journals")
 		}
-		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, chat.volceModels, "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil, false)
+		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, chat.volceModels, "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil, false, chat.aliases...)
 		if err != nil {
 			cleanup()
 			return nil, nil, err
@@ -131,6 +133,12 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags
 		if strings.Contains(embeddingID, chatKey) || strings.Contains(o.route.ConnectionID, chatKey) || strings.Contains(o.route.UpstreamModel, chatKey) || strings.Contains(o.route.BaseURL, chatKey) || strings.Contains(chat.base, key) {
 			cleanup()
 			return nil, nil, errors.New("credential overlaps with route configuration")
+		}
+		for _, alias := range chat.aliases {
+			if strings.Contains(alias.Name, key) {
+				cleanup()
+				return nil, nil, errors.New("credential overlaps with route configuration")
+			}
 		}
 		for _, model := range routes.Models() {
 			if model.ID == embeddingID {

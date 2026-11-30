@@ -18,7 +18,30 @@ The base path is used as written, with `/chat/completions` appended; include `/v
 The dispatch journal is required: its intent is persisted before forwarding a request. A recorded intent without a complete application result does not prove successful upstream execution. A failed or interrupted stream is not automatically retried. An upstream 429 returns a sanitized JSON 429 before any stream begins, without forwarding the provider error body or retry headers. A full journal refuses new dispatch; this pilot does not rotate or delete records.
 
 For a **single listener serving both generic Chat and custom Embeddings**, see
-[the combined startup example](custom-embeddings.md#serve-generic-chat-and-custom-embeddings-on-the-same-port). Native Chat modes remain separate from Embeddings.
+[the combined startup examples](custom-embeddings.md). Native VolceAPI Chat
+can also share that listener with Embeddings; other native providers cannot.
+
+## Optional explicit Chat model aliases
+
+Alongside the usual operator-defined Chat configuration, add a repeatable
+`-chat-model-alias work=custom/example-model` flag. The client can submit
+`"model":"work"` to `POST /v1/chat/completions`. Leave the flag absent to
+keep only the normal qualified names. No environment variable adds aliases.
+
+The alias must be a bare, case-sensitive ASCII name starting with a letter
+or digit and using only letters, digits, dots, underscores, and hyphens.
+Its target must be one exact canonical `provider/model` already configured
+for Chat. Each part is limited to 128 bytes and at most 64 flags are accepted.
+Duplicate aliases, configured provider names, the Xiaomi legacy provider
+name, unknown targets, qualified alias names, and self-mappings or chains
+refuse startup. A target may not use a legacy provider prefix. Restart
+to edit the mapping.
+
+`/v1/models` still lists only canonical IDs. The alias changes neither
+the upstream model, credentials or transport, nor the canonical journal
+route. It is not accepted by Responses or Embeddings, even when these
+operations share the listener. It does not configure a provider, rotate
+accounts, infer a model, add combos, retry, or select a fallback.
 
 ## Optional VolceAPI native Chat
 
