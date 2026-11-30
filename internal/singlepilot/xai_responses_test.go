@@ -54,6 +54,17 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 	if len(source.Requests) != 12 || len(source.JSON) != 5 || len(source.Streams) != 10 {
 		t.Fatal("unexpected fixture version")
 	}
+	serialFixture, err := os.ReadFile("../openaichat/testdata/xai-responses/parallel-tool-calls.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var serial []struct {
+		Input, Body json.RawMessage
+		WireAccept  string
+	}
+	if json.Unmarshal(serialFixture, &serial) != nil || len(serial) != 5 {
+		t.Fatal("unexpected serial fixture version")
+	}
 	sameWire := func(a, b []byte) bool {
 		var x, y any
 		return json.Unmarshal(a, &x) == nil && json.Unmarshal(b, &y) == nil && reflect.DeepEqual(x, y)
@@ -93,6 +104,15 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 			}
 			if !sameWire(b, source.Requests[i].Body) {
 				t.Error("actual TLS request differs from pinned converter")
+			}
+		}
+		if n >= 22 && n <= 27 {
+			i := int(n) - 22
+			if n == 27 {
+				i = 3 // Same single-function request; peer attempts two calls.
+			}
+			if !sameWire(b, serial[i].Body) || r.Header.Get("Accept") != serial[i].WireAccept {
+				t.Error("actual TLS request differs from serial opt-out fixture")
 			}
 		}
 		w.Header().Set("Set-Cookie", sensitive)
@@ -139,7 +159,17 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 				b = bytes.ReplaceAll(b, []byte("weather"), []byte("undeclared"))
 			}
 			w.Write(b)
-		case 10, 13, 14, 15, 16, 17, 18, 19, 20, 21:
+		case 22, 23, 24, 25, 27:
+			w.Header().Set("Content-Type", "application/json")
+			switch n {
+			case 22, 23:
+				w.Write(source.JSON[0].Input)
+			case 24, 25:
+				w.Write(source.JSON[3].Input)
+			case 27:
+				io.WriteString(w, `{"id":"chatcmpl-two","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":null,"tool_calls":[{"id":"call_a","type":"function","function":{"name":"weather","arguments":"{}"}},{"id":"call_b","type":"function","function":{"name":"weather","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`)
+			}
+		case 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 26:
 			w.Header().Set("Content-Type", "text/event-stream")
 			chunks := source.Streams[3].Chunks
 			if n == 13 || n == 14 {
@@ -349,7 +379,20 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 		})
 	}
 	check(string(source.Requests[7].Input), 200, "response.function_call_arguments.done", "response.completed")
-	if n := calls.Load(); n != 21 || len(records) != 0 {
+	// Controls without the option, explicit false with and without a declared
+	// function, streaming, and rejection of two returned calls. All use the
+	// same stock route's handler and only the local, pinned TLS fixture.
+	for i, tc := range serial {
+		want := "response"
+		if i == 2 || i == 3 {
+			want = "function_call"
+		} else if i == 4 {
+			want = "response.completed"
+		}
+		check(string(tc.Input), 200, want, "[DONE]")
+	}
+	check(string(serial[3].Input), 502, "invalid", "call_b")
+	if n := calls.Load(); n != 27 || len(records) != 0 {
 		t.Fatalf("calls %d, leftover intents %d", n, len(records))
 	}
 }
