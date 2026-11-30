@@ -1,0 +1,133 @@
+[
+  {
+    "name": "text-control",
+    "frames": [
+      "00000000070a050a030a0141",
+      "00000000070a050a030a0142",
+      "00000000040a027200"
+    ],
+    "reference": {
+      "text": "AB",
+      "done": true,
+      "eof": false
+    },
+    "go": {
+      "text": "AB",
+      "done": true
+    }
+  },
+  {
+    "name": "text-no-terminal",
+    "frames": [
+      "00000000070a050a030a0141"
+    ],
+    "reference": {
+      "text": "A",
+      "done": true,
+      "eof": true
+    },
+    "go": {
+      "text": "A",
+      "done": false
+    }
+  },
+  {
+    "name": "suffix",
+    "frames": [
+      "000000001c0a1a22180a16464958545552452d5041443c2f7468696e6b3e202041",
+      "00000000070a0522030a0142",
+      "00000000040a027200"
+    ],
+    "reference": {
+      "text": "AB",
+      "done": true,
+      "eof": false
+    },
+    "go": {
+      "text": "",
+      "done": false
+    }
+  },
+  {
+    "name": "split-marker",
+    "frames": [
+      "00000000160a1422120a10464958545552452d5041443c2f746869",
+      "000000000f0a0d220b0a096e6b3ee38080e7ad94",
+      "00000000090a0722050a03e5a48d",
+      "00000000040a027200"
+    ],
+    "reference": {
+      "text": "答复",
+      "done": true,
+      "eof": false
+    },
+    "go": {
+      "text": "",
+      "done": false
+    }
+  },
+  {
+    "name": "no-marker",
+    "frames": [
+      "00000000110a0f220d0a0b464958545552452d504144",
+      "00000000040a027200"
+    ],
+    "reference": {
+      "text": "",
+      "done": false,
+      "eof": false
+    },
+    "go": {
+      "text": "",
+      "done": false
+    }
+  },
+  {
+    "name": "suffix-no-terminal",
+    "frames": [
+      "000000001b0a1922170a15464958545552452d5041443c2f7468696e6b3e2043"
+    ],
+    "reference": {
+      "text": "C",
+      "done": true,
+      "eof": true
+    },
+    "go": {
+      "text": "",
+      "done": false
+    }
+  },
+  {
+    "name": "second-marker",
+    "frames": [
+      "000000001e0a1c221a0a18464958545552452d5041443c2f7468696e6b3e2054454d50",
+      "000000001c0a1a22180a16464958545552452d5041443c2f7468696e6b3e204f4b",
+      "00000000040a027200"
+    ],
+    "reference": {
+      "text": "TEMP",
+      "done": true,
+      "eof": false
+    },
+    "go": {
+      "text": "",
+      "done": false
+    }
+  },
+  {
+    "name": "mixed-update",
+    "frames": [
+      "00000000200a1e0a030a014e22170a15464958545552452d5041443c2f7468696e6b3e2056",
+      "00000000040a027200"
+    ],
+    "reference": {
+      "text": "NV",
+      "done": true,
+      "eof": false
+    },
+    "go": {
+      "text": "",
+      "done": false
+    }
+  }
+]
