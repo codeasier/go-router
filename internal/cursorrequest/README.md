@@ -57,3 +57,28 @@ A local HTTP/2-over-TLS test captures an actual POST, compares its payload to
 the pinned reference after normalizing the one random UUID, and returns two
 binary text events and a finish. It uses no credentials. This is not a Cursor
 traffic capture or a live supplier test.
+
+### Composer response differential (test only)
+
+The synthetic Composer fixtures use the same pinned AgentService consumer as
+the reference's Run path (interaction update fields 1, 4 and 14), not the
+legacy protobuf response's field 25. The fixture runs only the reference's
+local decoder/consumer against authored fragments. It does not execute the
+network opener, retry wrapper, auth code or any IDE operation.
+
+    node testdata/composer.cjs /path/to/pinned-9router | cmp - testdata/composer.json
+    go test -race -count=1 ./internal/cursorrequest
+
+The reference emits the suffix after a marker, including a marker split across
+frames; a markerless Composer event produces no answer. It also treats EOF
+after output as done. A second marker changes the candidate suffix after
+earlier output has already been emitted: in an authored example it has sent
+`TEMP` even though the final suffix is `OK`. This is not a reliable boundary
+for forwarding unverified data.
+
+Go still accepts only explicit text deltas with an empty turn-end event.
+Field 4 and mixed updates fail closed, even if a fixture contains a marker;
+an unfinished text turn may return deltas but never success. The fixture
+over local HTTP/2 TLS checks one opener and one POST per case. Existing
+4 MiB wire and expanded payload limits remain unchanged. This is not
+Cursor authorization, production support, or real-supplier acceptance.
