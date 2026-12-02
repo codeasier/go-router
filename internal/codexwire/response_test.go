@@ -137,6 +137,7 @@ func TestAggregateUsagePresence(t *testing.T) {
 		{"partial-zero", `,"usage":{"output_tokens":0}`, `{"output_tokens":0}`},
 		{"all-zero", `,"usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}`, `{"input_tokens":0,"output_tokens":0,"total_tokens":0}`},
 		{"uncoerced-total", `,"usage":{"total_tokens":7}`, `{"total_tokens":7}`},
+		{"cache-and-reasoning-details", `,"usage":{"input_tokens_details":{"cached_tokens":0},"output_tokens_details":{"reasoning_tokens":3}}`, `{"input_tokens_details":{"cached_tokens":0},"output_tokens_details":{"reasoning_tokens":3}}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p := `{"type":"response.completed","response":{"id":"resp_1","status":"completed"` + tt.field + `}}`

@@ -5,5 +5,7 @@ Copyright (c) 2024-2026 decolua and contributors
 Licensed under the MIT License
 https://github.com/decolua/9router
 
-go-router does not include or redistribute 9router source code. Provider
-behavior and client protocol compatibility were reimplemented in Go.
+Provider behavior and client protocol compatibility were reimplemented in Go.
+The Codex default-instructions text is reproduced from the pinned 9router
+source under MIT. See internal/codexcatal/default_instructions.go for the
+source revision and full license notice.

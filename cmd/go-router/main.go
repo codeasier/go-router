@@ -14,6 +14,7 @@ import (
 
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/server"
+	"github.com/codeasier/go-router/internal/singlepilot"
 	"github.com/codeasier/go-router/internal/version"
 )
 
@@ -35,6 +36,8 @@ func run() int {
 	volceModels := flag.String("volce-chat-models", "", "enable VolceAPI native Chat with these comma-separated upstream models")
 	xaiModels := flag.String("xai-chat-models", "", "enable xAI API-key native Chat with these comma-separated models")
 	xaiResponses := flag.Bool("xai-responses", false, "enable the text and ordinary function-call Responses translator for configured xAI API-key Chat models")
+	var codex codexOptions
+	codex.flags(flag.CommandLine)
 	xiaomiModels := flag.String("xiaomi-chat-models", "", "enable Xiaomi Token Plan native Chat with these comma-separated models")
 	xiaomiRegion := flag.String("xiaomi-chat-region", "", "Xiaomi Token Plan region: sgp (default), cn or ams")
 	openCodeModels := flag.String("opencode-go-chat-models", "", "enable OpenCode Go API-key native Chat with these comma-separated models")
@@ -48,6 +51,13 @@ func run() int {
 	flag.Parse()
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if codex.loginRequested(flag.CommandLine) {
+		if err := codex.login(flag.CommandLine); err != nil {
+			logger.Error("Codex OAuth login failed", "err", err)
+			return 1
+		}
+		return 0
+	}
 	if chatAliases.invalid {
 		logger.Error("invalid explicit Chat model alias configuration")
 		return 1
@@ -127,7 +137,30 @@ func run() int {
 		logger.Error("xAI Responses requires xai-chat-models and no positional arguments")
 		return 1
 	}
-	if embeddingsEnabled {
+	if codex.requested(flag.CommandLine) {
+		if *syntheticDir != "" || *configPath != "" || *adminAddr != "" || *nodeID != "" || embeddingsEnabled || flag.NArg() != 0 {
+			logger.Error("Codex requires local provider mode without synthetic, node configuration, management, Embeddings or positional arguments")
+			return 1
+		}
+		var chat singlepilot.Routes
+		if genericEnabled || nativeChatEnabled || *xiaomiRegion != "" || *openCodeConnection != "" || *genericJournal != "" {
+			var cleanup func()
+			var err error
+			chat, cleanup, err = openProviderChat(*genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses, chatAliases.definitions...)
+			if err != nil {
+				logger.Error("invalid provider Chat configuration", "err", err)
+				return 1
+			}
+			defer cleanup()
+		}
+		pilot, cleanup, err := prepareCodex(*addr, codex, chat, chatAliases.definitions...)
+		if err != nil {
+			logger.Error("invalid Codex configuration", "err", err)
+			return 1
+		}
+		inference = pilot
+		defer cleanup()
+	} else if embeddingsEnabled {
 		var chat *embeddingChatFlags
 		if genericEnabled || *genericJournal != "" || *volceModels != "" {
 			chat = &embeddingChatFlags{

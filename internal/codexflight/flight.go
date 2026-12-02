@@ -1,5 +1,5 @@
-// Package codexflight executes a single, already-selected native Responses
-// attempt. It has no default transport, public handler, login, or fallback.
+// Package codexflight routes Codex ingress and executes one authorized Responses
+// attempt for the selected model and lane, without fallback.
 package codexflight
 
 import (
@@ -8,12 +8,15 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"mime"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/codeasier/go-router/internal/attemptlog"
+	"github.com/codeasier/go-router/internal/codexauth"
+	"github.com/codeasier/go-router/internal/codeximage"
 	"github.com/codeasier/go-router/internal/codexwire"
 	"github.com/codeasier/go-router/internal/oauthconnection"
 )
@@ -26,8 +29,8 @@ var (
 )
 
 const maxDuration = 5 * time.Minute
-const maxWireRequest = 2 << 20
 const maxWireResponse = 32 << 20 // also enforced on actual bytes by codexwire.Read
+const streamIdleTimeout = 6 * time.Minute
 
 // Send is a trusted, injected one-shot Responses operation. Its implementation
 // must bind only to the authorized origin for key, never redirect, retry or
@@ -69,20 +72,67 @@ func New(key oauthconnection.Key, model codexwire.Model, manager *oauthconnectio
 // streaming request delivers events to emit. The sink must honor ctx.
 // A recorded intent is not proof of remote acceptance, failure, or billing.
 func (b *Bridge) Dispatch(ctx context.Context, attemptID, sessionHint string, raw []byte, emit func(context.Context, codexwire.Event) error) (codexwire.Result, error) {
+	return b.dispatch(ctx, attemptID, sessionHint, raw, nil, nil, emit)
+}
+
+// DispatchUpstream runs the pinned normalization path for the HTTP ingress.
+// The route still comes entirely from this bridge's immutable binding.
+func (b *Bridge) DispatchUpstream(ctx context.Context, attemptID string, raw []byte, opts codexwire.UpstreamOptions, streamReady func(), emit func(context.Context, codexwire.Event) error) (codexwire.Result, error) {
+	return b.dispatch(ctx, attemptID, "", raw, &opts, streamReady, emit)
+}
+
+func (b *Bridge) dispatch(ctx context.Context, attemptID, sessionHint string, raw []byte, opts *codexwire.UpstreamOptions, streamReady func(), emit func(context.Context, codexwire.Event) error) (_ codexwire.Result, finalErr error) {
 	var zero codexwire.Result
 	if b == nil || b.manager == nil || ctx == nil {
 		return zero, ErrBinding
 	}
-	ctx, cancel := context.WithTimeout(ctx, b.timeout)
-	defer cancel()
+	// The HTTP path spends the build budget through envelope validation, then
+	// keeps the parent cancellation and switches a stream to an idle budget.
+	// Legacy Dispatch still bounds the complete exchange with the caller timeout.
+	var buildTimer *time.Timer
+	var abort context.CancelCauseFunc
+	if opts != nil {
+		ctx, abort = context.WithCancelCause(ctx)
+		buildTimer = time.AfterFunc(b.timeout, func() { abort(context.DeadlineExceeded) })
+		defer func() {
+			buildTimer.Stop()
+			if finalErr != nil && errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
+				finalErr = errors.Join(finalErr, context.DeadlineExceeded)
+			}
+			abort(nil)
+		}()
+	} else {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, b.timeout)
+		defer cancel()
+	}
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
-	prepared, err := codexwire.Prepare(raw, codexwire.Scope{Provider: b.key.Provider, Connection: b.scopeID, SessionHint: sessionHint}, b.model)
+	scope := codexwire.Scope{Provider: b.key.Provider, Connection: b.scopeID, SessionHint: sessionHint}
+	var prepared codexwire.Request
+	var err error
+	operation := "responses"
+	if opts == nil {
+		prepared, err = codexwire.Prepare(raw, scope, b.model)
+	} else {
+		imageCtx, stopImages := context.WithTimeout(ctx, 15*time.Second)
+		defer stopImages()
+		opts.FetchImage = func(url string) (string, bool) { return codeximage.Fetch(imageCtx, url) }
+		var request codexwire.UpstreamRequest
+		request, err = codexwire.PrepareUpstream(raw, scope, b.model, *opts)
+		stopImages()
+		prepared = request.Request
+		if opts.Format == codexwire.FormatChat {
+			operation = "chat"
+		} else if opts.Compact {
+			operation = "responses-compact"
+		}
+	}
 	if err != nil {
 		return zero, err
 	}
-	if len(prepared.Body) > maxWireRequest {
+	if len(prepared.Body) > codexwire.MaxOutboundBody {
 		return zero, codexwire.ErrShape
 	}
 	var sink func(codexwire.Event) error
@@ -100,9 +150,9 @@ func (b *Bridge) Dispatch(ctx context.Context, attemptID, sessionHint string, ra
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
-	// First external effect is the durable inference fence. Even a missing
+	// Before the credentialed dispatch, record the durable inference fence. Even a missing
 	// token may leave an intent; it cannot be interpreted as safe to replay.
-	err = b.journal.RecordIntent(attemptlog.Intent{RequestID: attemptID, AttemptID: attemptID, Provider: b.key.Provider, Model: b.model.Upstream, ConnectionID: b.scopeID, Operation: "responses", BodyDigest: sha256.Sum256(prepared.Body)})
+	err = b.journal.RecordIntent(attemptlog.Intent{RequestID: attemptID, AttemptID: attemptID, Provider: b.key.Provider, Model: b.model.Upstream, ConnectionID: b.scopeID, Operation: operation, BodyDigest: sha256.Sum256(prepared.Body)})
 	if err != nil {
 		return zero, err
 	}
@@ -121,17 +171,42 @@ func (b *Bridge) Dispatch(ctx context.Context, attemptID, sessionHint string, ra
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
 		}
+		// Only the first-party sender's fixed classifications are safe to
+		// expose. An injected sender's arbitrary error can carry credentials.
+		if safe, ok := err.(*codexauth.UpstreamError); ok && safe != nil {
+			return zero, unknown(ctx, safe)
+		}
 		return zero, unknown(ctx, ErrUpstream)
 	}
-	if !validResponse(resp) {
+	media := "text/event-stream"
+	if prepared.Compact {
+		media = "application/json"
+	}
+	if !validResponseType(resp, media) {
 		_ = resp.Body.Close()
 		return zero, unknown(ctx, ErrUpstream)
 	}
-	result, err := codexwire.Read(ctx, resp.Body, sink) // takes ownership even on cancellation
+	var result codexwire.Result
+	if prepared.Compact {
+		result, err = codexwire.ReadCompact(resp.Body)
+	} else {
+		body := resp.Body
+		if buildTimer != nil && prepared.ClientStreams {
+			if !buildTimer.Stop() || ctx.Err() != nil {
+				_ = body.Close()
+				return zero, unknown(ctx, context.DeadlineExceeded)
+			}
+			if streamReady != nil {
+				streamReady()
+			}
+			body = idleBody{ReadCloser: body, abort: abort}
+		}
+		result, err = codexwire.Read(ctx, body, sink) // takes ownership even on cancellation
+	}
 	if err != nil {
 		// An arbitrary body Read error or sink error may contain credentials.
 		// Pass only fixed local classifications across this boundary.
-		for _, safe := range []error{codexwire.ErrIncomplete, codexwire.ErrProvider, codexwire.ErrResponse, ErrSink} {
+		for _, safe := range []error{codexwire.ErrIncomplete, codexwire.ErrProvider, codexwire.ErrCapacity, codexwire.ErrResponse, ErrSink} {
 			if errors.Is(err, safe) {
 				return zero, unknown(ctx, safe)
 			}
@@ -141,11 +216,22 @@ func (b *Bridge) Dispatch(ctx context.Context, attemptID, sessionHint string, ra
 	return result, nil
 }
 
+type idleBody struct {
+	io.ReadCloser
+	abort context.CancelCauseFunc
+}
+
+func (b idleBody) Read(p []byte) (int, error) {
+	timer := time.AfterFunc(streamIdleTimeout, func() { b.abort(context.DeadlineExceeded) })
+	defer timer.Stop()
+	return b.ReadCloser.Read(p)
+}
+
 func unknown(ctx context.Context, cause error) error {
 	return errors.Join(ErrUnknown, cause, ctx.Err())
 }
 
-func validResponse(r *http.Response) bool {
+func validResponseType(r *http.Response, media string) bool {
 	if r.StatusCode != http.StatusOK || r.Uncompressed || r.ContentLength > maxWireResponse {
 		return false
 	}
@@ -154,7 +240,7 @@ func validResponse(r *http.Response) bool {
 		return false
 	}
 	med, params, err := mime.ParseMediaType(types[0])
-	if err != nil || med != "text/event-stream" || len(params) > 1 {
+	if err != nil || med != media || len(params) > 1 {
 		return false
 	}
 	if len(params) == 1 && !strings.EqualFold(params["charset"], "utf-8") {
