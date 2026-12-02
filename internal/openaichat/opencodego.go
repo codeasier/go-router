@@ -55,6 +55,7 @@ type OpenCodeGoChatRequest struct {
 	session string
 }
 
+func (s OpenCodeGoSession) HeaderValue() (string, error) { return s.headerValue() }
 func (s OpenCodeGoSession) headerValue() (string, error) {
 	// Normalize outer SP/HTAB, but never launder control characters or emit
 	// untrusted non-ASCII bytes in a native HTTP header.

@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"maps"
 	"mime"
 	"net/http"
 	"strings"
@@ -17,7 +16,7 @@ import (
 )
 
 // ParseVolceNative extracts the route ID from a matching native request. The
-// caller must look that ID up and verify the configured protocol before send.
+// caller must look that ID up and select the configured upstream protocol.
 func ParseVolceNative(source []byte) (*ParsedRequest, error) {
 	if len(source) > maxRequest || !utf8.Valid(source) {
 		return nil, ErrRequest
@@ -42,86 +41,26 @@ type VolceNativeRequest struct {
 	protocol string
 }
 
-func PrepareVolceNative(model string, p *ParsedRequest, policy catalog.ModelPolicy) (*VolceNativeRequest, error) {
-	if p == nil || p.fields == nil || model == "" {
-		return nil, ErrRequest
-	}
-	f := maps.Clone(p.fields)
-	protocol := policy.UpstreamProtocol()
-	thinking := policy.Thinking
-	setDefault := thinking != "" && thinking != "auto"
+func validateVolceSource(protocol string, f map[string]json.RawMessage) error {
 	switch protocol {
+	case catalog.ProtocolChat:
+		if f["input"] != nil {
+			return ErrRequest
+		}
 	case catalog.ProtocolResponses:
 		input := f["input"]
-		if len(input) == 0 || (input[0] != '[' && input[0] != '"') || f["messages"] != nil || f["reasoning_effort"] != nil {
-			return nil, ErrRequest
-		}
-		reason := make(map[string]json.RawMessage)
-		if v := f["reasoning"]; v != nil {
-			var ok bool
-			if reason, ok = requestFields(v); !ok {
-				return nil, ErrRequest
-			}
-		}
-		// Responses expresses the disabled default by omitting effort. The
-		// summary compatibility option is an outbound rewrite, even for an
-		// explicit client summary. Preserve other request members.
-		if setDefault && thinking != "none" && reason["effort"] == nil {
-			reason["effort"], _ = json.Marshal(thinking)
-		}
-		if policy.DropSummary {
-			delete(reason, "summary")
-		}
-		if len(reason) == 0 {
-			delete(f, "reasoning")
-		} else {
-			f["reasoning"], _ = json.Marshal(reason)
+		if (len(input) > 0 && input[0] != '[' && input[0] != '"') || f["messages"] != nil {
+			return ErrRequest
 		}
 	case catalog.ProtocolMessages:
 		messages := f["messages"]
-		if len(messages) == 0 || messages[0] != '[' || f["input"] != nil || f["reasoning_effort"] != nil {
-			return nil, ErrRequest
-		}
-		var maxTokens int
-		if json.Unmarshal(f["max_tokens"], &maxTokens) != nil || maxTokens <= 0 {
-			return nil, ErrRequest
-		}
-		output := make(map[string]json.RawMessage)
-		if v := f["output_config"]; v != nil {
-			var ok bool
-			if output, ok = requestFields(v); !ok {
-				return nil, ErrRequest
-			}
-		}
-		if setDefault && f["thinking"] == nil && output["effort"] == nil {
-			if thinking == "none" {
-				f["thinking"] = json.RawMessage(`{"type":"disabled"}`)
-			} else {
-				f["thinking"] = json.RawMessage(`{"type":"adaptive"}`)
-				output["effort"], _ = json.Marshal(thinking)
-				f["output_config"], _ = json.Marshal(output)
-			}
+		if len(messages) == 0 || messages[0] != '[' || f["input"] != nil {
+			return ErrRequest
 		}
 	default:
-		return nil, ErrRequest
+		return ErrRequest
 	}
-	f["model"], _ = json.Marshal(model)
-	body, err := json.Marshal(f)
-	if err != nil || len(body) > maxRequest {
-		return nil, ErrRequest
-	}
-	return &VolceNativeRequest{
-		Prepared: &Prepared{endpoint: VolceChatBaseURL + "/" + protocol, body: body, stream: p.stream != nil && *p.stream},
-		protocol: protocol,
-	}, nil
-}
-
-func (p *VolceNativeRequest) NewRequest(ctx context.Context, key string) (*http.Request, error) {
-	r, err := p.Prepared.NewRequest(ctx, key)
-	if err == nil && p.protocol == catalog.ProtocolMessages {
-		r.Header.Set("Anthropic-Version", "2023-06-01")
-	}
-	return r, err
+	return nil
 }
 
 func (p *VolceNativeRequest) DecodeMedia(ctx context.Context, resp *http.Response, emit func(string, []byte) error) (Observation, error) {

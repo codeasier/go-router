@@ -17,6 +17,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/catalog"
 	"github.com/codeasier/go-router/internal/openaichat"
+	codec "github.com/codeasier/go-router/internal/protocol"
 )
 
 const maxBody = 256 << 10
@@ -94,6 +95,7 @@ type Connection struct {
 	models             []string
 	aliases            []string
 	headers            map[string]string
+	baseURL, region    string
 	prepare            func(string, *openaichat.ParsedRequest, []string) (*openaichat.Prepared, error)
 }
 
@@ -124,7 +126,7 @@ func GenericConfigured(provider string, names []string, baseURL, key string, hea
 	if err != nil {
 		return Connection{}, err
 	}
-	return Connection{id: provider, key: key, models: append([]string(nil), names...), headers: headers, prepare: adapter.PrepareParsed}, nil
+	return Connection{id: provider, key: key, models: append([]string(nil), names...), headers: headers, baseURL: strings.TrimSuffix(baseURL, "/"), prepare: adapter.PrepareParsed}, nil
 }
 
 func Volce(names []string, key string) Connection {
@@ -147,7 +149,7 @@ func Xiaomi(names []string, region, key string) (Connection, error) {
 		return Connection{}, errors.New("invalid Xiaomi Chat region")
 	}
 	// The legacy suffix is a client model namespace, not a region override.
-	return Connection{id: xiaomiProviderID, aliases: []string{xiaomiLegacyProvider}, key: key, models: append([]string(nil), names...), prepare: func(model string, input *openaichat.ParsedRequest, accept []string) (*openaichat.Prepared, error) {
+	return Connection{id: xiaomiProviderID, aliases: []string{xiaomiLegacyProvider}, key: key, region: region, models: append([]string(nil), names...), prepare: func(model string, input *openaichat.ParsedRequest, accept []string) (*openaichat.Prepared, error) {
 		return openaichat.PrepareXiaomiParsed(region, model, input, accept)
 	}}, nil
 }
@@ -160,7 +162,7 @@ func OpenCodeGo(connectionID string, names []string, key string) (Connection, er
 		return Connection{}, errors.New("invalid OpenCode Go connection ID")
 	}
 	for _, name := range names {
-		if strings.EqualFold(connectionID, name) || !openaichat.OpenCodeGoChatModel(name) {
+		if strings.EqualFold(connectionID, name) || !codec.KnownModel(provider, name) {
 			return Connection{}, errors.New("invalid OpenCode Go Chat model or connection ID")
 		}
 	}
@@ -266,7 +268,14 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 					return nil, errors.New("provider credential overlaps with a model or connection ID")
 				}
 			}
-			probe, err := c.prepareChat(name, parsed, http.Header{"Accept": {"application/json"}, "X-Session-Id": {"startup"}}, resolver)
+			var probe preparedChat
+			if c.openCodeConnection != "" && !openaichat.OpenCodeGoChatModel(name) {
+				raw, _ := json.Marshal(map[string]any{"model": "startup", "messages": []any{map[string]string{"role": "user", "content": "startup"}}, "stream": false})
+				input, _ := openaichat.ParseClientRequest(raw)
+				probe, _, err = c.prepareProtocol(context.Background(), name, codec.Chat, raw, input, http.Header{"Accept": {"application/json"}, "X-Session-Id": {"startup"}}, resolver)
+			} else {
+				probe, err = c.prepareChat(name, parsed, http.Header{"Accept": {"application/json"}, "X-Session-Id": {"startup"}}, resolver)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -299,14 +308,11 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 		MaxOutputTokens int    `json:"max_output_tokens,omitempty"`
 	}
 	models := make([]listedModel, 0)
-	var nativeResponses, nativeMessages bool
 	for _, m := range registry.List() {
 		entry := listedModel{ID: m.ID, Object: "model", OwnedBy: m.ProviderID}
 		if managedVolce != nil {
-			entry.Protocol = m.Policy.UpstreamProtocol()
+			entry.Protocol = m.Policy.ProtocolSetting()
 			entry.ContextWindow, entry.MaxOutputTokens = m.Policy.ContextWindow, m.Policy.MaxOutputTokens
-			nativeResponses = nativeResponses || entry.Protocol == catalog.ProtocolResponses
-			nativeMessages = nativeMessages || entry.Protocol == catalog.ProtocolMessages
 		}
 		models = append(models, entry)
 	}
@@ -330,8 +336,7 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 			reject(w, 404, "unknown route")
 			return
 		}
-		native := managedVolce != nil && protocol != catalog.ProtocolChat
-		xaiResponses := managedVolce == nil && protocol == catalog.ProtocolResponses
+		native := protocol != catalog.ProtocolChat
 		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || media != "application/json" || len(r.Header.Values("Content-Type")) != 1 || r.URL.RawQuery != "" || r.URL.ForceQuery {
 			reject(w, 400, "invalid Chat request")
@@ -359,8 +364,6 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 		parse := openaichat.ParseClientRequest
 		if native {
 			parse = openaichat.ParseVolceNative
-		} else if xaiResponses {
-			parse = openaichat.ParseXAIResponses
 		}
 		input, err := parse(body)
 		if err != nil {
@@ -376,21 +379,24 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 			}
 		}
 		connection := byID[model.ProviderID]
-		if managedVolce != nil && model.Policy.UpstreamProtocol() != protocol {
-			reject(w, 404, "model is not configured for this protocol")
-			return
-		}
-		if xaiResponses && !connection.xaiResponses {
-			reject(w, 404, "unknown Responses model")
-			return
+		target := protocol
+		if managedVolce != nil {
+			target = model.Policy.TargetProtocol(protocol)
 		}
 		var request preparedChat
-		if native {
-			request, err = openaichat.PrepareVolceNative(model.Name, input, model.Policy)
-		} else if xaiResponses {
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
+		defer cancel()
+		if managedVolce != nil {
+			request, err = openaichat.PrepareVolceConverted(ctx, model.Name, protocol, target, body, input, model.Policy, r.Header)
+		} else if protocol == catalog.ProtocolResponses && connection.xaiResponses {
+			input, err = openaichat.ParseXAIResponses(body)
+			if err != nil {
+				reject(w, 400, "invalid Responses body")
+				return
+			}
 			request, err = openaichat.PrepareXAIResponses(model.Name, input, r.Header.Values("Accept"))
-		} else if managedVolce != nil {
-			request, err = openaichat.PrepareVolceChatWithThinking(model.Name, input, r.Header.Values("Accept"), model.Policy.Thinking)
+		} else if native || connection.openCodeConnection != "" && !openaichat.OpenCodeGoChatModel(model.Name) {
+			request, target, err = connection.prepareProtocol(ctx, model.Name, protocol, body, input, r.Header, resolver)
 		} else {
 			request, err = connection.prepareChat(model.Name, input, r.Header, resolver)
 		}
@@ -398,8 +404,7 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 			reject(w, 400, "invalid Chat body")
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), timeout)
-		defer cancel()
+		converted := target != protocol
 		var nonce [16]byte
 		if _, err = rand.Read(nonce[:]); err != nil {
 			reject(w, 503, "could not allocate request ID")
@@ -410,7 +415,7 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 			return
 		}
 		if err = log.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: model.ProviderID,
-			Model: model.ID, ConnectionID: connection.connectionID(), Operation: protocol, BodyDigest: request.BodyDigest()}); err != nil {
+			Model: model.ID, ConnectionID: connection.connectionID(), Operation: target, BodyDigest: request.BodyDigest()}); err != nil {
 			reject(w, 503, "dispatch journal unavailable")
 			return
 		}
@@ -456,7 +461,7 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 			}
 			return nil
 		})
-		if err != nil && started && native {
+		if err != nil && started && (managedVolce != nil || converted) {
 			// Never report a partial native stream as a clean HTTP completion.
 			panic(http.ErrAbortHandler)
 		}
@@ -465,6 +470,10 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 				switch {
 				case observation.HTTPStatus == http.StatusTooManyRequests:
 					reject(w, http.StatusTooManyRequests, "upstream rate limited")
+					return
+				case managedVolce != nil && (observation.HTTPStatus == http.StatusBadRequest ||
+					observation.HTTPStatus == http.StatusNotFound || observation.HTTPStatus == http.StatusUnprocessableEntity):
+					reject(w, observation.HTTPStatus, "upstream rejected this request for the configured model and protocol")
 					return
 				case connection.openCodeConnection != "" && observation.HTTPStatus == http.StatusBadRequest:
 					// Keep the native request-error classification, not the
@@ -478,12 +487,8 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 		// An interrupted stream ends without a fabricated [DONE] or a second call.
 	}
 	mux.HandleFunc("POST /v1/chat/completions", dispatch)
-	if byID["xai"].xaiResponses || nativeResponses {
-		mux.HandleFunc("POST /v1/responses", dispatch)
-	}
-	if nativeMessages {
-		mux.HandleFunc("POST /v1/messages", dispatch)
-	}
+	mux.HandleFunc("POST /v1/responses", dispatch)
+	mux.HandleFunc("POST /v1/messages", dispatch)
 	return &routeSnapshot{handler: mux, registry: registry}, nil
 }
 

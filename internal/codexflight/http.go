@@ -19,6 +19,7 @@ import (
 	"github.com/codeasier/go-router/internal/codexcatal"
 	"github.com/codeasier/go-router/internal/codexwire"
 	"github.com/codeasier/go-router/internal/oauthconnection"
+	"github.com/codeasier/go-router/internal/protocol"
 	"github.com/codeasier/go-router/internal/singlepilot"
 )
 
@@ -152,15 +153,32 @@ func Routes(store *codexauth.Store, journal *attemptlog.Journal, base singlepilo
 		if r.URL.Path == "/v1/chat/completions" {
 			resolved.Format = codexwire.FormatChat
 		}
+		if r.URL.Path == "/v1/messages" {
+			protocol.Wrap(provider, model, protocol.Responses, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				converted, err := io.ReadAll(http.MaxBytesReader(w, r.Body, ingressLimit))
+				if err != nil {
+					writeFailure(w, 400, "invalid_request", "Invalid Messages request")
+					return
+				}
+				serveCodex(w, r, route.bridge, converted, model, resolved)
+			})).ServeHTTP(w, withBody(r, raw))
+			return
+		}
 		serveCodex(w, r, route.bridge, raw, model, resolved)
 	}
 	mux.HandleFunc("POST /v1/responses", serve)
 	mux.HandleFunc("POST /v1/responses/compact", serve)
 	mux.HandleFunc("POST /v1/chat/completions", serve)
+	mux.HandleFunc("POST /v1/messages", serve)
 	if base != nil {
 		mux.Handle("/", base)
 	}
 	return mux, nil
+}
+func withBody(r *http.Request, raw []byte) *http.Request {
+	clone := r.Clone(r.Context())
+	clone.Body = io.NopCloser(bytes.NewReader(raw))
+	return clone
 }
 
 func serveCodex(w http.ResponseWriter, r *http.Request, bridge *Bridge, raw []byte, model string, opts codexwire.UpstreamOptions) {

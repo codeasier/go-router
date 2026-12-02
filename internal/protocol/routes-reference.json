@@ -1,0 +1,2219 @@
+{
+  "commit": "dc5081566f5a68d9937690c179f09f211673030a",
+  "routes": [
+    {
+      "provider": "volceapi",
+      "model": "gpt-5.4",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "volceapi",
+      "model": "gpt-5.4",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "volceapi",
+      "model": "gpt-5.4",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.7",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.7",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.7",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.6",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.6",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.6",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.5",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.5",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.5",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4-fast-reasoning",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4-fast-reasoning",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4-fast-reasoning",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-code-fast-1",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-code-fast-1",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-code-fast-1",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-3",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-3",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-3",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.7",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.7",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xai",
+      "model": "grok-4.7",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "xiaomi-tokenplan",
+      "model": "mimo-v2.6-pro",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xiaomi-tokenplan",
+      "model": "mimo-v2.6-pro",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xiaomi-tokenplan",
+      "model": "mimo-v2.6-pro",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "xiaomi-tokenplan",
+      "model": "mimo-v2.6-flash",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xiaomi-tokenplan",
+      "model": "mimo-v2.6-flash",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xiaomi-tokenplan",
+      "model": "mimo-v2.6-flash",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "xiaomi-tokenplan",
+      "model": "mimo-v2.6-pro",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "xiaomi-tokenplan",
+      "model": "mimo-v2.6-pro",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "xiaomi-tokenplan",
+      "model": "mimo-v2.6-pro",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-flash",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-flash",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-flash",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3-flash",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3-flash",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3-flash",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.2",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.2",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.2",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.1",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.1",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.1",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k2.7-code",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k2.7-code",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k2.7-code",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k2.6",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k2.6",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k2.6",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k2.5",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k2.5",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k2.5",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k3",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k3",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k3",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k3.1-pro",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k3.1-pro",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k3.1-pro",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-pro",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-pro",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-pro",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-flash",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-flash",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-flash",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-flash-vision-exp",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-flash-vision-exp",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-flash-vision-exp",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "longcat-2.0",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "longcat-2.0",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "longcat-2.0",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.6-flash",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.6-flash",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.6-flash",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.6-pro",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.6-pro",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.6-pro",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.5",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.5",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.5",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.5-pro",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.5-pro",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2.5-pro",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2-pro",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2-pro",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2-pro",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2-omni",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2-omni",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "mimo-v2-omni",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "minimax-m3",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "minimax-m3",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "minimax-m3",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "minimax-m2.7",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "minimax-m2.7",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "minimax-m2.7",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "minimax-m2.5",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "minimax-m2.5",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "minimax-m2.5",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "space-bunny-free",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "space-bunny-free",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "space-bunny-free",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.8-max",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.8-max",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.8-max",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.8-flash",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.8-flash",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.8-flash",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.7-max",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.7-max",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.7-max",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.7-plus",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.7-plus",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.7-plus",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.6-plus",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.6-plus",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.6-plus",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.5-plus",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.5-plus",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.5-plus",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "hy4-preview",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "hy4-preview",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "hy4-preview",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "hy3",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "hy3",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "hy3",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "hy3-preview",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "hy3-preview",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "hy3-preview",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "omen-alpha",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "omen-alpha",
+      "source": "responses",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "omen-alpha",
+      "source": "messages",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "grok-4.7",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "grok-4.7",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "grok-4.7",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "grok-4.6",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "grok-4.6",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "grok-4.6",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "grok-4.5",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "grok-4.5",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "grok-4.5",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "gpt-5.6-luna",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "gpt-5.6-luna",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "gpt-5.6-luna",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "gpt-6-luna",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "gpt-6-luna",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "gpt-6-luna",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.2-contributor",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.2-contributor",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.2-contributor",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "claude-haiku-5-5",
+      "source": "chat",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "claude-haiku-5-5",
+      "source": "responses",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "claude-haiku-5-5",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "source": "chat",
+      "target": "chat"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4.1-flash",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol-parallel",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol-parallel",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol-parallel",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-astra",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-astra",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-astra",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-astra[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-astra[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-astra[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.1-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.1-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.1-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.1-terra",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.1-terra",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.1-terra",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.1-sol-parallel",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.1-sol-parallel",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.1-sol-parallel",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-astra",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-astra",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-astra",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-astra[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-astra[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-astra[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-sol[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-sol[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-sol[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-luna",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-luna",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-luna",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-luna[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-luna[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-luna[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol-review",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol-review",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-sol-review",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-terra",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-terra",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-terra",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-terra[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-terra[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-terra[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-terra-review",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-terra-review",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-terra-review",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-luna",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-luna",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-luna",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-luna[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-luna[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-luna[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-luna-review",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-luna-review",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-5.6-luna-review",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-daybreak-blue-latest",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-daybreak-blue-latest",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-daybreak-blue-latest",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-reserve",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-reserve",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-reserve",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "codex-auto-review",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "codex-auto-review",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "codex-auto-review",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-sol[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-sol[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-sol[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-sol-parallel",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-sol-parallel",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-sol-parallel",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-astra",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-astra",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-astra",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-astra[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-astra[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.2-astra[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.1-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.1-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.1-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.1-terra",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.1-terra",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.1-terra",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.1-sol-parallel",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.1-sol-parallel",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6.1-sol-parallel",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-astra",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-astra",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-astra",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-astra[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-astra[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-astra[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-sol[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-sol[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-sol[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-luna",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-luna",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-luna",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-luna[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-luna[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-luna[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-sol[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-sol[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-sol[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-sol-review",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-sol-review",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-sol-review",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-terra",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-terra",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-terra",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-terra[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-terra[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-terra[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-terra-review",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-terra-review",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-terra-review",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-luna",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-luna",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-luna",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-luna[1m]",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-luna[1m]",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-luna[1m]",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-luna-review",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-luna-review",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-5.6-luna-review",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-daybreak-blue-latest",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-daybreak-blue-latest",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-daybreak-blue-latest",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-reserve",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-reserve",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-reserve",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "codex-auto-review",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "codex-auto-review",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "codex-auto-review",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-sol",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-sol",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "codex-backup",
+      "model": "gpt-6-sol",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-build",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-build",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-build",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.7",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.7",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.7",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5-high",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5-high",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5-high",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5-medium",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5-medium",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5-medium",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5-low",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5-low",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.5-low",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.7",
+      "source": "chat",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.7",
+      "source": "responses",
+      "target": "responses"
+    },
+    {
+      "provider": "grok-cli",
+      "model": "grok-4.7",
+      "source": "messages",
+      "target": "responses"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M3.1-Flash-Preview",
+      "source": "chat",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M3.1-Flash-Preview",
+      "source": "responses",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M3.1-Flash-Preview",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M3",
+      "source": "chat",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M3",
+      "source": "responses",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M3",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M2.7",
+      "source": "chat",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M2.7",
+      "source": "responses",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M2.7",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M2.7-highspeed",
+      "source": "chat",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M2.7-highspeed",
+      "source": "responses",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M2.7-highspeed",
+      "source": "messages",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M3",
+      "source": "chat",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M3",
+      "source": "responses",
+      "target": "messages"
+    },
+    {
+      "provider": "minimax-code",
+      "model": "MiniMax-M3",
+      "source": "messages",
+      "target": "messages"
+    }
+  ]
+}

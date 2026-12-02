@@ -292,7 +292,7 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 			t.Fatalf("case %d: status %d, %q", calls.Load(), r.StatusCode, b[:min(len(b), 200)])
 		}
 	}
-	check(`{"model":"other/also-listed","input":"X"}`, 404, "unknown", "")
+	check(`{"model":"other/absent","input":"X"}`, 404, "unknown", "")
 	check(`{"model":"xai/Missing","input":"X"}`, 404, "unknown", "")
 	check(`{"model":"xai/grok-4.7","input":"X","previous_response_id":"secret"}`, 400, "invalid", "secret")
 	check(valid+`"stream":false}`, 200, `"object":"response"`, "choices")

@@ -20,6 +20,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/oauthconnection"
 	"github.com/codeasier/go-router/internal/openaichat"
+	"github.com/codeasier/go-router/internal/protocol"
 	enterprise "github.com/codeasier/go-router/internal/traeenterprisewire"
 	personal "github.com/codeasier/go-router/internal/traewire"
 )
@@ -98,6 +99,13 @@ func fail(w http.ResponseWriter, status int) {
 // ServeHTTP is an opt-in handler, not registered in the server. It handles a
 // single model and route. All client routing/transport overrides are rejected.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h != nil && protocol.FormatForPath(r.URL.EscapedPath()) != "" && r.URL.EscapedPath() != "/v1/chat/completions" {
+		protocol.Wrap(h.owner.Provider, h.model, protocol.Chat, http.HandlerFunc(h.serveNative)).ServeHTTP(w, r)
+		return
+	}
+	h.serveNative(w, r)
+}
+func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	if h == nil || h.journal == nil {
 		fail(w, 503)
 		return

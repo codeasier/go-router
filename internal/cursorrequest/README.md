@@ -1,5 +1,9 @@
 # Cursor: one bound text run
 
+`RunFormat` adapts Chat, Responses and Messages clients to this same selected text
+run and converts its JSON/SSE output through the [Go codecs](../protocol/README.md).
+The native text-only, injected-opener scope described below still applies.
+
 `RunText` takes a resolver-selected Cursor model and same-provider connection,
 a strict OpenAI Chat JSON body, a context, a caller-supplied session opener and
 a text consumer. It projects the messages, builds one binary Run request with a
