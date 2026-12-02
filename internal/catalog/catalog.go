@@ -32,6 +32,30 @@ type ModelSpec struct {
 	Aliases     []string
 	DisplayName string
 	Transport   string
+	Policy      ModelPolicy
+}
+
+// ModelPolicy describes the upstream protocol, advertised limits and defaults
+// of one route. The serving adapter decides which combinations it implements.
+type ModelPolicy struct {
+	Protocol        string
+	Thinking        string
+	ContextWindow   int
+	MaxOutputTokens int
+	DropSummary     bool
+}
+
+const (
+	ProtocolChat      = "chat"
+	ProtocolResponses = "responses"
+	ProtocolMessages  = "messages"
+)
+
+func (p ModelPolicy) UpstreamProtocol() string {
+	if p.Protocol == "" || p.Protocol == "auto" {
+		return ProtocolChat
+	}
+	return p.Protocol
 }
 
 // Provider is canonical metadata, irrespective of the alias used to find it.
@@ -50,6 +74,7 @@ type Model struct {
 	Name        string // model without the provider prefix
 	DisplayName string
 	Transport   string
+	Policy      ModelPolicy
 }
 
 type namespace struct {
@@ -137,7 +162,7 @@ func New(providers []ProviderSpec) (*Registry, error) {
 			}
 			model := Model{
 				ID: p.ID + "/" + m.ID, ProviderID: p.ID, Name: m.ID,
-				DisplayName: m.DisplayName, Transport: transport,
+				DisplayName: m.DisplayName, Transport: transport, Policy: m.Policy,
 			}
 			if err := bind(ns.models, m.ID, m.Aliases, model, true); err != nil {
 				return nil, fmt.Errorf("provider[%d] model[%d]: %w", i, j, err)

@@ -5,33 +5,41 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
 
 	"github.com/codeasier/go-router/internal/nodeconfig"
-	"github.com/codeasier/go-router/internal/syntheticchat"
+	"github.com/codeasier/go-router/internal/server"
 )
 
 const maxProcessRevisions = 1024
 
 var errInvalidLocalConfig = errors.New("invalid node configuration")
 
-// localConfiguration exposes one immutable accepted snapshot at a time.
-// Only startup and, later, the single local reload watcher call load.
+// activeConfiguration binds the accepted catalog and its data-plane routes.
 type activeConfiguration struct {
 	*nodeconfig.Snapshot
-	routes *syntheticchat.Routes
+	routes *compiledRoutes
+}
+
+type compiledRoutes struct {
+	http.Handler
+	ready bool
 }
 
 type localConfiguration struct {
 	path          string
 	managementKey string
+	writeKey      string
+	providerKey   string
 	commit        sync.Mutex
 	accepted      map[string]struct{}
 	active        atomic.Pointer[activeConfiguration]
-	buildRoutes   func(*nodeconfig.Snapshot) (*syntheticchat.Routes, error)
+	buildRoutes   func(*nodeconfig.Snapshot) (*compiledRoutes, error)
+	managed       *managedConfiguration
 }
 
 func newLocalConfiguration(path, managementKey string) *localConfiguration {
@@ -47,25 +55,49 @@ func (c *localConfiguration) identity() (revision, digest string, ready bool) {
 	if c == nil {
 		return "", "", false
 	}
-	snap := c.active.Load()
+	current := c.snapshotIdentity(c.active.Load())
+	return current.Revision, current.Digest, current.Ready
+}
+
+func (c *localConfiguration) containsConfigSecret(value string) bool {
+	return (c.managementKey != "" && strings.Contains(value, c.managementKey)) ||
+		(c.writeKey != "" && strings.Contains(value, c.writeKey)) ||
+		(c.providerKey != "" && strings.Contains(value, c.providerKey))
+}
+
+func (c *localConfiguration) snapshotIdentity(snap *activeConfiguration) server.ConfigIdentity {
 	if snap == nil {
-		return "", "", false
+		return server.ConfigIdentity{}
 	}
-	activeReady := snap.routes != nil && snap.routes.Ready
 	sum := snap.Digest()
-	digest = hex.EncodeToString(sum[:])
+	digest := hex.EncodeToString(sum[:])
 	// Even canonical hex can equal or contain a deliberately chosen bearer.
-	if c.managementKey != "" && strings.Contains(digest, c.managementKey) {
-		return snap.Revision(), "", activeReady
+	if c.containsConfigSecret(digest) {
+		digest = ""
 	}
-	return snap.Revision(), digest, activeReady
+	return server.ConfigIdentity{Revision: snap.Revision(), Digest: digest, Ready: snap.routes != nil && snap.routes.ready}
+}
+
+func (c *localConfiguration) serveActive(w http.ResponseWriter, r *http.Request) {
+	active := c.active.Load()
+	if active == nil || active.routes == nil {
+		http.Error(w, "node configuration unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	active.routes.ServeHTTP(w, r)
 }
 
 func (c *localConfiguration) load(ctx context.Context) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	candidate, err := nodeconfig.Load(c.path)
+	var candidate *nodeconfig.Snapshot
+	var err error
+	if c.managed != nil {
+		candidate, err = c.managed.store.load()
+	} else {
+		candidate, err = nodeconfig.Load(c.path)
+	}
 	if err != nil || candidate == nil {
 		return false, errInvalidLocalConfig
 	}
@@ -79,9 +111,6 @@ func (c *localConfiguration) activate(ctx context.Context, candidate *nodeconfig
 		return false, err
 	}
 	revision := candidate.Revision()
-	if revision == "" || (c.managementKey != "" && strings.Contains(revision, c.managementKey)) {
-		return false, errInvalidLocalConfig
-	}
 	if active := c.active.Load(); active != nil && active.Revision() == revision && active.Digest() == candidate.Digest() {
 		return false, nil
 	}
@@ -91,24 +120,43 @@ func (c *localConfiguration) activate(ctx context.Context, candidate *nodeconfig
 	if _, exists := c.accepted[revision]; exists || len(c.accepted) >= maxProcessRevisions {
 		return false, errInvalidLocalConfig
 	}
+	next, err := c.prepare(candidate)
+	if err != nil {
+		return false, err
+	}
+	c.publish(next)
+	return true, nil
+}
+
+func (c *localConfiguration) prepare(candidate *nodeconfig.Snapshot) (*activeConfiguration, error) {
+	if candidate.Revision() == "" || c.containsConfigSecret(candidate.Revision()) {
+		return nil, errInvalidLocalConfig
+	}
 	next := &activeConfiguration{Snapshot: candidate}
 	if c.buildRoutes != nil {
 		routes, err := c.buildRoutes(candidate)
 		if err != nil || routes == nil {
-			return false, errInvalidLocalConfig
+			return nil, errInvalidLocalConfig
 		}
 		next.routes = routes
 	}
-	c.accepted[revision] = struct{}{}
-	c.active.Store(next)
-	return true, nil
+	return next, nil
 }
 
-// fence waits for any publication already racing cancellation. File I/O is
-// outside this lock, so a blocked read cannot delay listener shutdown.
+// publish is called only while holding commit, after a candidate is accepted.
+func (c *localConfiguration) publish(next *activeConfiguration) {
+	c.accepted[next.Revision()] = struct{}{}
+	c.active.Store(next)
+}
+
+// fence waits for publication already racing cancellation. The manual file
+// watcher reads outside this lock, so a blocked read cannot delay shutdown.
 func (c *localConfiguration) fence() {
 	if c != nil {
 		c.commit.Lock()
+		if c.managed != nil {
+			c.managed.stopping = true
+		}
 		c.commit.Unlock()
 	}
 }

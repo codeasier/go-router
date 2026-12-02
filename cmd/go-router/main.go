@@ -23,9 +23,11 @@ func main() { os.Exit(run()) }
 // Return before exiting so owned journals close on listener failures, too.
 func run() int {
 	addr := flag.String("addr", ":20128", "inference listen address")
-	adminAddr := flag.String("admin-addr", "", "optional read-only management listener (numeric loopback address:port; requires -node-id and GO_ROUTER_MANAGEMENT_KEY)")
+	adminAddr := flag.String("admin-addr", "", "optional management listener (numeric loopback address:port; requires -node-id and GO_ROUTER_MANAGEMENT_KEY)")
+	adminConfigWrite := flag.Bool("management-config-write", false, "enable Linux configuration writes on -admin-addr; requires -config and GO_ROUTER_MANAGEMENT_WRITE_KEY")
+	managedVolce := flag.Bool("managed-volce-chat", false, "serve native VolceAPI from managed configuration; requires -management-config-write, -generic-chat-journal and GO_ROUTER_VOLCE_CHAT_KEY")
 	nodeID := flag.String("node-id", "", "stable, non-secret node ID for the management listener")
-	configPath := flag.String("config", "", "optional local node metadata JSON; reload with SIGHUP on Unix")
+	configPath := flag.String("config", "", "optional local node metadata JSON; reload with SIGHUP on Unix unless managed writes are enabled")
 	syntheticDir := flag.String("synthetic-journal", "", "opt in to local synthetic Chat using an initialized private journal directory; requires -config and numeric loopback -addr")
 	genericBase := flag.String("generic-chat-base-url", "", "enable one operator-configured HTTPS Chat upstream; numeric loopback -addr only")
 	genericProvider := flag.String("generic-chat-provider", "", "generic provider namespace")
@@ -129,6 +131,35 @@ func run() int {
 		logger.Error("invalid Embeddings serving mode", "err", modeErr)
 		return 1
 	}
+	if *managedVolce {
+		_, proxyConfigured := os.LookupEnv("GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL")
+		if !*adminConfigWrite || *genericJournal == "" || *syntheticDir != "" || genericEnabled || nativeChatEnabled ||
+			*openCodeConnection != "" || *xiaomiRegion != "" || *xaiResponses || codex.requested(flag.CommandLine) || embeddingsEnabled || proxyConfigured {
+			logger.Error("managed VolceAPI requires a journal, configuration writes and no other provider mode")
+			return 1
+		}
+	}
+	if *adminConfigWrite {
+		if config == nil || *adminAddr == "" || (!*managedVolce && *syntheticDir == "") || embeddingsEnabled || flag.NArg() != 0 {
+			logger.Error("managed configuration writes require -admin-addr, -config and a supported serving mode")
+			return 1
+		}
+		config.writeKey = os.Getenv("GO_ROUTER_MANAGEMENT_WRITE_KEY")
+		if *managedVolce {
+			config.providerKey = os.Getenv("GO_ROUTER_VOLCE_CHAT_KEY")
+			if config.providerKey == key || config.providerKey == config.writeKey || config.containsConfigSecret(*nodeID) {
+				logger.Error("managed VolceAPI requires distinct credentials and a nonsecret node ID")
+				return 1
+			}
+		}
+		store, err := openManagedConfig(*configPath)
+		if err != nil {
+			logger.Error("cannot open managed node configuration directory", "err", err)
+			return 1
+		}
+		defer store.Close()
+		config.managed = &managedConfiguration{store: store}
+	}
 	var headersJSON *string
 	if headersConfigured {
 		headersJSON = &headers
@@ -137,7 +168,15 @@ func run() int {
 		logger.Error("xAI Responses requires xai-chat-models and no positional arguments")
 		return 1
 	}
-	if codex.requested(flag.CommandLine) {
+	if *managedVolce {
+		pilot, cleanup, err := prepareManagedVolce(*addr, *genericJournal, config)
+		if err != nil {
+			logger.Error("invalid managed VolceAPI configuration")
+			return 1
+		}
+		inference = pilot
+		defer cleanup()
+	} else if codex.requested(flag.CommandLine) {
 		if *syntheticDir != "" || *configPath != "" || *adminAddr != "" || *nodeID != "" || embeddingsEnabled || flag.NArg() != 0 {
 			logger.Error("Codex requires local provider mode without synthetic, node configuration, management, Embeddings or positional arguments")
 			return 1
@@ -205,6 +244,10 @@ func run() int {
 		var stopReload func()
 		reloads, stopReload = reloadNotifications()
 		defer stopReload()
+		if config.managed != nil {
+			// Catch SIGHUP without reloading: the HTTP writer owns this file.
+			reloads = nil
+		}
 		if _, err := config.load(context.Background()); err != nil {
 			logger.Error("invalid node configuration")
 			return 1
@@ -213,7 +256,16 @@ func run() int {
 
 	servers := []*server.Server{inference}
 	if *adminAddr != "" {
-		admin, err := server.NewManagementWithIdentity(*adminAddr, *nodeID, key, config.identity)
+		var admin *server.Server
+		var err error
+		if *adminConfigWrite {
+			admin, err = server.NewManagementWithConfig(*adminAddr, *nodeID, key, config.writeKey, config.identity, server.ManagementConfig{
+				Validate: config.validateManaged,
+				Apply:    config.applyManaged,
+			})
+		} else {
+			admin, err = server.NewManagementWithIdentity(*adminAddr, *nodeID, key, config.identity)
+		}
 		if err != nil {
 			logger.Error("invalid management configuration", "err", err)
 			return 1

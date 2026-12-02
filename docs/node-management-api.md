@@ -1,0 +1,105 @@
+# Node management API: synthetic and VolceAPI pilots
+
+`go-router` can run a separate, authenticated HTTP management listener on a
+numeric loopback address. `GET /admin/v1/status` is available with `-admin-addr`,
+`-node-id`, and `GO_ROUTER_MANAGEMENT_KEY`. To opt in to writes on Linux, also
+pass `-management-config-write` and `-config` and set a distinct
+`GO_ROUTER_MANAGEMENT_WRITE_KEY`. Both management keys must be 32–256 characters
+in the bearer-token alphabet. The write key can also read status. Inference
+requests and management requests go to different listeners. Select either
+`-synthetic-journal` or the managed VolceAPI mode below.
+
+Managed `-config` must name a valid initial snapshot at an absolute path in a
+dedicated, process-owned private directory (use mode `0700`) on a local
+filesystem. The node locks the directory while it owns the config. Keep it in
+place and use the API to change it: opt-in nodes ignore `SIGHUP` reloads. Without
+opt-in, file replacement plus `SIGHUP` remains the local workflow and the write
+endpoints are absent.
+
+## Endpoints
+
+| Request | Bearer | Successful response |
+| --- | --- | --- |
+| `GET /admin/v1/status` | Read or write | `node_id`, `ready`, `applied_revision`, `applied_digest` from one active snapshot |
+| `POST /admin/v1/config/validate` | Write | Candidate `revision` and `digest`; validates the schema and compiles the routes without contacting the upstream, changing the file or activating the routes |
+| `PUT /admin/v1/config` | Write | The status of the applied snapshot, after persistence; requires `X-Go-Router-Expected-Revision` with the last known active revision |
+
+Send the same complete configuration file as the raw `application/json` body
+for validation and application, for example with `--data-binary @node.json`.
+The body limit is 1 MiB. No upstream URLs or credentials belong in the artifact.
+Its identity is the revision label and the lowercase SHA-256 of the exact bytes,
+including leading and trailing whitespace. A digest is withheld if it would
+echo a management key.
+
+A matching expected revision lets the node persist a valid candidate by atomic
+file replacement, then activate its catalog and routes together. In-flight
+requests keep the snapshot they started with. Repeating the exact active
+artifact is a no-op even if the expected revision has since changed. Other
+requests with a stale expected revision or reused candidate label get `409`.
+The node remembers up to 1,024 accepted labels per process, including the active
+label; at that limit it rejects more changes with `409`. It retains the active
+artifact on restart. Always assign unique labels across rollouts. Roll back by
+sending the prior configuration under a **new** label, with the current applied
+revision as the expectation.
+
+Invalid input gets `400` and leaves the active snapshot intact. An invalid or
+missing key gets `401`; using the read key on a write endpoint gets `403`.
+Oversized bodies get `413`, and unsupported media types or encodings get `415`.
+A persistence failure gets `503`. A failure before rename leaves the old snapshot
+active; if directory sync fails after rename, the new snapshot may already be
+serving. After `503` or a lost response, fetch status and retry the exact
+artifact if appropriate. Status reports what is serving; a successful PUT
+receipt also confirms persistence.
+
+## Managed VolceAPI Chat
+
+Start with `-managed-volce-chat`, a private initialized
+`-generic-chat-journal`, and an operator-provisioned `GO_ROUTER_VOLCE_CHAT_KEY`.
+The node resolves the local credential reference `local-volceapi` to that key.
+The configuration API selects models for this one binding and the native adapter
+uses its fixed HTTPS destination. It does not register arbitrary destinations or
+accept bearer values. Use canonical model IDs; `transport: "volce-chat"` selects
+the VolceAPI adapter, and each model's `protocol` selects the upstream endpoint.
+
+```json
+{"schema_version":1,"revision":"volce-001","providers":[{"id":"volceapi","transport":"volce-chat","credential_ref":"local-volceapi","models":[{"id":"glm-5.3-flash"}]}]}
+```
+
+An initial snapshot with `"providers": []` keeps `/v1/models` empty and rejects
+inference without dispatch. Apply a configuration and call
+`POST /v1/chat/completions` on the inference listener with model
+`volceapi/glm-5.3-flash`. A ready node has configured routes; a successful live
+request verifies the bound account and model are usable.
+
+### Per-model options
+
+The model object accepts optional fields. For example, the following entry
+assumes the account serves `example-response-model` over Responses:
+
+```json
+{
+  "id": "example-response-model",
+  "protocol": "responses",
+  "thinking": "high",
+  "context_window": 65536,
+  "max_output_tokens": 8192,
+  "drop_summary": true
+}
+```
+
+| Field | Behavior |
+| --- | --- |
+| `protocol` | `chat` (also the default for `auto`), `responses`, or `messages`. Call the corresponding inference endpoint: `/v1/chat/completions`, `/v1/responses`, or `/v1/messages`. A request on a different endpoint is rejected before dispatch. |
+| `thinking` | Default effort only; an explicit native client preference wins. Omit or set `auto` to leave the upstream default. Other values: `none`, `low`, `medium`, `high`, `xhigh` (Chat and Responses), and `max`. Chat sends `reasoning_effort`; Responses sends `reasoning.effort` (`none` omits the default effort); Messages uses adaptive `thinking` and `output_config.effort` (`none` sends disabled). The model must support the chosen field and level. |
+| `context_window` and `max_output_tokens` | Token capacities to advertise via `/v1/models`, not tokenization, truncation or request rewriting. Zero or omission leaves the value unreported. |
+| `drop_summary` | For Responses only. Removes `reasoning.summary` from the outbound request even when present in the client body. It preserves other reasoning fields and does not filter the returned stream. |
+
+The node publishes the effective protocol and configured token capacities in
+`/v1/models`. Use the model's native client protocol and request body; this
+managed adapter does not translate between the three formats. A configuration
+receipt validates local routing and defaults, not an upstream account's model
+capabilities. In-flight requests keep the snapshot on which they started.
+
+See the [two-instance operations pilot](roadmap/fleet-pilot.md) for fleet scope.
+Cross-host authentication, controller and Dashboard publication, and more general
+provider connection management are separate milestones.
