@@ -244,7 +244,11 @@ func identityEncoded(r *http.Response) bool {
 }
 
 func mediaTypeOK(h http.Header, want string) bool {
-	values := h.Values("Content-Type")
+	values, present := h["Content-Type"]
+	if !present {
+		// Regular Responses can omit Content-Type; the bridge still validates SSE.
+		return want == "text/event-stream"
+	}
 	if len(values) != 1 {
 		return false
 	}
