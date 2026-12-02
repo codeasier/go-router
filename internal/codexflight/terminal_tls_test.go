@@ -206,10 +206,10 @@ func TestNativeTerminalTwoTLSExits(t *testing.T) {
 				{"terminal-empty", "text/event-stream", terminal, 200, nil},
 				{"empty-json", "application/json", `{"output":[]}`, 200, ErrUpstream},
 				{"http-overload", "application/json", `{"error":"fixture-private"}`, 503, ErrUpstream},
-				{"typed-overload", "text/event-stream", frame(`{"type":"error","error":{"code":"server_is_overloaded","message":"fixture-private"}}`), 200, codexwire.ErrProvider},
-				{"capacity", "text/event-stream", frame(`{"type":"response.failed","response":{"status":"failed","error":{"code":"model_at_capacity","message":"fixture-private"}}}`), 200, codexwire.ErrProvider},
+				{"typed-overload", "text/event-stream", frame(`{"type":"error","error":{"code":"server_is_overloaded","message":"fixture-private"}}`), 200, codexwire.ErrCapacity},
+				{"capacity", "text/event-stream", frame(`{"type":"response.failed","response":{"status":"failed","error":{"code":"model_at_capacity","message":"fixture-private"}}}`), 200, codexwire.ErrCapacity},
 				{"content-filter", "text/event-stream", frame(`{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"content_filter"}}}`), 200, codexwire.ErrProvider},
-				{"late-service-unavailable", "text/event-stream", frame(events[3].p) + frame(`{"type":"error","error":{"code":"service_unavailable_error","message":"fixture-private"}}`), 200, codexwire.ErrProvider},
+				{"late-service-unavailable", "text/event-stream", frame(events[3].p) + frame(`{"type":"error","error":{"code":"service_unavailable_error","message":"fixture-private"}}`), 200, codexwire.ErrCapacity},
 			} {
 				t.Run(row.name, func(t *testing.T) {
 					id := p.key.Provider + "-" + row.name

@@ -15,6 +15,9 @@ import (
 
 const maxBody = 1 << 20
 
+// MaxOutboundBody bounds JSON after expansion of a remotely prefetched image.
+const MaxOutboundBody = 16 << 20
+
 var ErrShape = errors.New("invalid or unsupported Codex Responses input")
 
 type obj = map[string]any
@@ -31,6 +34,20 @@ type Request struct {
 	Body                []byte
 	SessionID           string
 	ClientStreams, Lite bool
+	Compact             bool
+}
+
+// RouteModel reads the model from the original, duplicate-free ingress JSON.
+func RouteModel(raw []byte) (string, error) {
+	b, err := parseObject(raw)
+	if err != nil {
+		return "", err
+	}
+	id := text(b["model"])
+	if id == "" || len(id) > 128 {
+		return "", ErrShape
+	}
+	return id, nil
 }
 
 // Validated JSON uses exact number tokens and rejects duplicate keys at every
@@ -175,12 +192,16 @@ func signature(v any) string {
 // Prepare prepares a single selected account/model. It does not choose a lane,
 // refresh or look up secrets, send a request, or retry it.
 func Prepare(raw []byte, scope Scope, model Model) (Request, error) {
-	invalid := func() (Request, error) { return Request{}, ErrShape }
-	if model.Upstream == "" || len(model.Upstream) > 256 || len(model.DefaultInstructions) > maxBody {
-		return invalid()
-	}
 	b, e := parseObject(raw)
 	if e != nil {
+		return Request{}, e
+	}
+	return prepare(b, scope, model, nil)
+}
+
+func prepare(b obj, scope Scope, model Model, wire *upstreamPolicy) (Request, error) {
+	invalid := func() (Request, error) { return Request{}, ErrShape }
+	if model.Upstream == "" || len(model.Upstream) > 256 || len(model.DefaultInstructions) > maxBody {
 		return invalid()
 	}
 	streams := false
@@ -191,24 +212,31 @@ func Prepare(raw []byte, scope Scope, model Model) (Request, error) {
 			return invalid()
 		}
 	}
-	hint := scope.SessionHint
 	cacheHint := text(b["prompt_cache_key"])
 	if _, ok := b["prompt_cache_key"]; ok && b["prompt_cache_key"] != nil {
 		if _, ok := b["prompt_cache_key"].(string); !ok {
 			return invalid()
 		}
 	}
-	if hint == "" {
-		hint = cacheHint
-	}
-	sid, e := scopedID(scope, hint)
-	if e != nil {
-		return invalid()
+	var sid string
+	if wire == nil {
+		hint := scope.SessionHint
+		if hint == "" {
+			hint = cacheHint
+		}
+		var err error
+		sid, err = scopedID(scope, hint)
+		if err != nil {
+			return invalid()
+		}
+	} else {
+		sid = wire.sessionID
 	}
 	ck := sid
 	if cacheHint != "" {
-		ck, e = scopedID(scope, cacheHint)
-		if e != nil {
+		var err error
+		ck, err = scopedID(scope, cacheHint)
+		if err != nil {
 			return invalid()
 		}
 	}
@@ -233,6 +261,9 @@ func Prepare(raw []byte, scope Scope, model Model) (Request, error) {
 	tools := arr(b["tools"])
 	if b["tools"] != nil && tools == nil {
 		return invalid()
+	}
+	if wire != nil && wire.autoWebSearch && !searchIn(tools) {
+		tools = append(tools, obj{"type": "web_search"})
 	}
 	lite := model.Lite && !searchIn(tools)
 	for _, x := range input {
@@ -349,6 +380,9 @@ func Prepare(raw []byte, scope Scope, model Model) (Request, error) {
 	}
 	upstream := model.Upstream
 	suffix := ""
+	if wire != nil {
+		suffix = wire.legacyEffort
+	}
 	for _, k := range []string{"none", "minimal", "low", "medium", "high", "xhigh"} {
 		if strings.HasSuffix(upstream, "-"+k) {
 			upstream = strings.TrimSuffix(upstream, "-"+k)
@@ -374,15 +408,7 @@ func Prepare(raw []byte, scope Scope, model Model) (Request, error) {
 		r = obj{"effort": eff}
 	}
 	if eff := text(r["effort"]); eff != "" {
-		switch {
-		case model.Lite && (eff == "none" || eff == "minimal"):
-			eff = "low"
-		case eff == "ultra" && model.SupportsUltra:
-		case (eff == "max" || eff == "ultra") && model.SupportsMax:
-			eff = "max"
-		case eff == "max" || eff == "ultra":
-			eff = "xhigh"
-		}
+		eff = normalizeEffort(eff, model, wire)
 		r["effort"] = eff
 		if eff != "none" {
 			b["include"] = []any{"reasoning.encrypted_content"}
@@ -412,8 +438,37 @@ func Prepare(raw []byte, scope Scope, model Model) (Request, error) {
 		}
 	}
 	encoded, e := json.Marshal(b)
-	if e != nil || len(encoded) > 2*maxBody {
+	limit := 2 * maxBody
+	if wire != nil && wire.allowImageExpansion {
+		limit = MaxOutboundBody
+	}
+	if e != nil || len(encoded) > limit {
 		return invalid()
 	}
 	return Request{Body: encoded, SessionID: sid, ClientStreams: streams, Lite: lite}, nil
+}
+
+func normalizeEffort(eff string, model Model, wire *upstreamPolicy) string {
+	baseLite, max, ultra := model.Lite, model.SupportsMax, model.SupportsUltra
+	if wire != nil {
+		baseLite = baseLite || wire.baseModelLite
+		if wire.reasoningLevels != nil {
+			if oneOf(eff, wire.reasoningLevels...) {
+				return eff
+			}
+			max, ultra = oneOf("max", wire.reasoningLevels...), false
+		}
+	}
+	switch {
+	case baseLite && oneOf(eff, "none", "minimal"):
+		return "low"
+	case eff == "ultra" && ultra:
+		return "ultra"
+	case oneOf(eff, "max", "ultra") && max:
+		return "max"
+	case oneOf(eff, "max", "ultra"):
+		return "xhigh"
+	default:
+		return eff
+	}
 }

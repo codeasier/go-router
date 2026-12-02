@@ -14,6 +14,7 @@ import (
 var ErrIncomplete = errors.New("Codex Responses stream ended before completion")
 var ErrProvider = errors.New("Codex Responses upstream reported failure")
 var ErrResponse = errors.New("invalid or oversized Codex Responses stream")
+var ErrCapacity = errors.New("Codex model at capacity")
 
 const maxOutputItems = 1024
 const maxStreamBytes = 32 << 20
@@ -21,10 +22,29 @@ const maxStreamBytes = 32 << 20
 // Usage contains only counters the upstream actually supplied. Nil does not
 // mean zero, and Total is never derived from the other counters.
 type Usage struct {
-	Input  *int64 `json:"input_tokens,omitempty"`
-	Output *int64 `json:"output_tokens,omitempty"`
-	Total  *int64 `json:"total_tokens,omitempty"`
+	Input           *int64 `json:"input_tokens,omitempty"`
+	Output          *int64 `json:"output_tokens,omitempty"`
+	Total           *int64 `json:"total_tokens,omitempty"`
+	CachedInput     *int64 `json:"-"`
+	ReasoningOutput *int64 `json:"-"`
 }
+
+func (u Usage) MarshalJSON() ([]byte, error) {
+	type counts Usage
+	o := struct {
+		counts
+		InputDetails  map[string]int64 `json:"input_tokens_details,omitempty"`
+		OutputDetails map[string]int64 `json:"output_tokens_details,omitempty"`
+	}{counts: counts(u)}
+	if u.CachedInput != nil {
+		o.InputDetails = map[string]int64{"cached_tokens": *u.CachedInput}
+	}
+	if u.ReasoningOutput != nil {
+		o.OutputDetails = map[string]int64{"reasoning_tokens": *u.ReasoningOutput}
+	}
+	return json.Marshal(o)
+}
+
 type Result struct {
 	ID      string            `json:"id"`
 	Object  string            `json:"object"`
@@ -32,6 +52,7 @@ type Result struct {
 	Status  string            `json:"status"`
 	Output  []json.RawMessage `json:"output"`
 	Usage   *Usage            `json:"usage"`
+	Native  json.RawMessage   `json:"-"` // bounded JSON envelope for compact only
 }
 type Event struct {
 	Type string
@@ -59,6 +80,39 @@ func optionalCounter(o obj, k string) (*int64, bool) {
 		return nil, false
 	}
 	return &count, true
+}
+
+func providerFailure(m, r obj) error {
+	for _, v := range []obj{m, object(m["error"]), object(r["error"])} {
+		for _, key := range []string{"code", "type"} {
+			switch text(v[key]) {
+			case "server_is_overloaded", "service_unavailable_error", "model_at_capacity":
+				return ErrCapacity
+			}
+		}
+		if strings.EqualFold(strings.TrimSpace(text(v["message"])), "Selected model is at capacity. Please try a different model.") {
+			return ErrCapacity
+		}
+	}
+	return ErrProvider
+}
+
+// ReadCompact handles the Codex compact JSON envelope without interpreting it
+// as SSE or returning an arbitrary upstream error body.
+func ReadCompact(body io.ReadCloser) (Result, error) {
+	defer body.Close()
+	raw, err := io.ReadAll(io.LimitReader(body, maxBody+1))
+	if err != nil {
+		return Result{}, ErrResponse
+	}
+	r, err := parseObject(raw)
+	if err != nil || text(r["id"]) == "" || arr(r["output"]) == nil {
+		return Result{}, ErrResponse
+	}
+	if status := text(r["status"]); status != "" && status != "completed" || r["error"] != nil {
+		return Result{}, providerFailure(nil, r)
+	}
+	return Result{Native: raw}, nil
 }
 
 // A token is only a line after an LF delimiter. An unterminated final line
@@ -159,9 +213,9 @@ func Read(ctx context.Context, body io.ReadCloser, emit func(Event) error) (Resu
 		}
 		switch {
 		case typ == "error" || typ == "response.failed" || typ == "response.incomplete":
-			return false, ErrProvider
+			return false, providerFailure(m, r)
 		case status == "failed" || status == "incomplete" || m["error"] != nil || r["error"] != nil:
-			return false, ErrProvider
+			return false, providerFailure(m, r)
 		case terminal && status != "" && status != "completed", !terminal && status == "completed":
 			return false, ErrResponse
 		}
@@ -211,10 +265,23 @@ func Read(ctx context.Context, body io.ReadCloser, emit func(Event) error) (Resu
 				in, o1 := optionalCounter(usage, "input_tokens")
 				out, o2 := optionalCounter(usage, "output_tokens")
 				total, o3 := optionalCounter(usage, "total_tokens")
-				if !o1 || !o2 || !o3 {
+				cached, o4 := optionalCounter(object(usage["input_tokens_details"]), "cached_tokens")
+				reasoning, o5 := optionalCounter(object(usage["output_tokens_details"]), "reasoning_tokens")
+				if !o1 || !o2 || !o3 || !o4 || !o5 {
 					return false, ErrResponse
 				}
-				res.Usage = &Usage{Input: in, Output: out, Total: total}
+				res.Usage = &Usage{Input: in, Output: out, Total: total, CachedInput: cached, ReasoningOutput: reasoning}
+			}
+			// Some successful streams send complete items only in the terminal
+			// snapshot. Explicit per-index item events still take precedence.
+			output := arr(r["output"])
+			if len(output) > maxOutputItems {
+				return false, ErrResponse
+			}
+			for i, v := range output {
+				if _, exists := items[i]; !exists && object(v) != nil {
+					items[i], _ = json.Marshal(v)
+				}
 			}
 			res.Status = "completed"
 			biggest := -1

@@ -37,6 +37,7 @@ curl http://127.0.0.1:20128/healthz
 
 - [Single-instance generic Chat pilot](docs/generic-chat-pilot.md)
 - [Single-instance xAI Responses text and function-call pilot](docs/xai-responses.md)
+- [Codex and Codex Backup — issue #9 static implementation](docs/codex-issue-9.md)
 - [Run a single-instance custom Embeddings gateway](docs/custom-embeddings.md)
 - [Goals and success criteria](docs/GOALS.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -47,4 +48,4 @@ curl http://127.0.0.1:20128/healthz
 
 ## License
 
-MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE). go-router is an independent implementation; it is not a redistribution of 9router source code.
+MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE). go-router independently implements the provider behavior; the embedded Codex default instructions carry the upstream MIT notice.
