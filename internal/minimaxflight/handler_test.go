@@ -390,7 +390,7 @@ func TestIngressAndConfiguration(t *testing.T) {
 			t.Fatal(w.Code)
 		}
 	}
-	for _, path := range []string{"/v1/messages?target=elsewhere", "/v1/messages?", "/v1/chat/completions", "/v1/%6dessages"} {
+	for _, path := range []string{"/v1/messages?target=elsewhere", "/v1/messages?", "/v1/chat/absent", "/v1/%6dessages"} {
 		r := httptest.NewRequest("POST", path, strings.NewReader(request))
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()

@@ -1,5 +1,9 @@
 # Opt-in Trae CN single-route handler (plain text)
 
+Chat is the native ingress to this text slice. Responses and Messages clients
+are supported through the [Go protocol bridge](../protocol/README.md), retaining
+the selected personal/enterprise binding and the text-only native scope.
+
 This package is not registered in the production router. Calling New creates a
 net/http handler for one authorized local tenant, provider (trae or
 trae-enterprise), connection, credential generation and registered model.

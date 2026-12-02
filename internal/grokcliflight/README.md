@@ -1,8 +1,8 @@
 # Single-connection Grok CLI Responses flight
 
 An embedding router can construct a handler for one trusted, authorized
-`grok-cli` account/connection and exact model/effort ID. It implements
-`POST /v1/responses` over HTTP; it is **not** registered in the default
+`grok-cli` account/connection and exact model/effort ID. Its native ingress is
+`POST /v1/responses`; Chat and Messages ingress use the [Go protocol codecs](../protocol/README.md). It is **not** registered in the default
 binary, and doesn't authenticate incoming clients. Mount only behind the
 gateway's access checks with server read/write deadlines. Nothing is read from
 the environment. No browser/device login, client impersonation, or provider
@@ -22,8 +22,8 @@ Streaming clients receive validated native SSE frames with original framing;
 a model completion ends the stream, not a bare DONE or EOF. Nonstream clients
 receive the observed completed native response with ID, status and output;
 the handler does not manufacture missing output. Upstream failure/error
-details are sanitized. There is no claim of native Chat conversion,
-automatic account affinity, an approved upstream transport, live credentials,
+details are sanitized. The protocol bridge retains this native lifecycle.
+Automatic account affinity, an approved upstream transport, live credentials,
 or whole-provider parity. The original constructor sends no continuity
 headers unless an embedding router explicitly supplies the local option below.
 

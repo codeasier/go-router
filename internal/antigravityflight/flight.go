@@ -18,6 +18,7 @@ import (
 
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/chatwire"
+	"github.com/codeasier/go-router/internal/protocol"
 )
 
 // Exchange opens one authorized streaming response. Its trusted implementation
@@ -32,7 +33,7 @@ func New(model, connection string, journal *attemptlog.Journal, exchange Exchang
 	if model != "gemini-pro-agent" || journal == nil || exchange == nil || !attemptlog.ValidRouteIDs("antigravity", model, connection) {
 		return nil, errors.New("unavailable Antigravity flight")
 	}
-	return newHandler(model, connection, journal.RecordIntent, exchange), nil
+	return protocol.Wrap("antigravity", model, protocol.Chat, newHandler(model, connection, journal.RecordIntent, exchange)), nil
 }
 
 func newHandler(model, connection string, record func(attemptlog.Intent) error, exchange Exchange) http.Handler {

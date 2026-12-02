@@ -214,7 +214,7 @@ func TestOpenCodeGoNativeLoopbackTLS(t *testing.T) {
 
 func TestOpenCodeGoStartupRejectsUnsafeRoutes(t *testing.T) {
 	for _, v := range []struct{ id, model string }{
-		{"", "glm-5"}, {"slot a", "glm-5"}, {"slot/a", "glm-5"}, {"opencode-go", "glm-5"}, {"glm-5", "glm-5"}, {"slot-a", "omen-alpha"}, {"slot-a", "claude-sonnet-4-6"}, {"slot-a", "gpt-5.4"}, {"slot-a", "unknown"},
+		{"", "glm-5"}, {"slot a", "glm-5"}, {"slot/a", "glm-5"}, {"opencode-go", "glm-5"}, {"glm-5", "glm-5"}, {"slot-a", "claude-sonnet-4-6"}, {"slot-a", "gpt-5.4"}, {"slot-a", "unknown"},
 	} {
 		if _, err := OpenCodeGo(v.id, []string{v.model}, "fixture-key"); err == nil {
 			t.Error("accepted invalid connection ID or model")

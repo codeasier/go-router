@@ -117,6 +117,11 @@ func TestXAIResponsesStockExecutable(t *testing.T) {
 				{"POST", `{"model":"xai/grok-4.7","input":"X"}`, "http://untrusted.invalid", "", 403},
 				{"POST", `{"model":"xai/grok-4.7","input":"X"}`, "", "foreign.invalid", 403},
 			} {
+				// Without the legacy text-Responses adapter the general
+				// converter is available. Keep process tests pre-dispatch.
+				if !on && tc.code == 400 {
+					tc.body = `{"model":"xai/not-listed","input":"X"}`
+				}
 				req, _ := http.NewRequest(tc.method, base+"/v1/responses", strings.NewReader(tc.body))
 				req.Header.Set("Content-Type", "application/json")
 				if tc.origin != "" {
@@ -132,7 +137,7 @@ func TestXAIResponsesStockExecutable(t *testing.T) {
 				b, e := io.ReadAll(r.Body)
 				r.Body.Close()
 				want := tc.code
-				if !on && want != 403 {
+				if !on && want != 403 && want != 405 {
 					want = 404
 				}
 				if r.StatusCode != want || e != nil || strings.Contains(string(b), cred) {

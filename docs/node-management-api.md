@@ -89,16 +89,23 @@ assumes the account serves `example-response-model` over Responses:
 
 | Field | Behavior |
 | --- | --- |
-| `protocol` | `chat` (also the default for `auto`), `responses`, or `messages`. Call the corresponding inference endpoint: `/v1/chat/completions`, `/v1/responses`, or `/v1/messages`. A request on a different endpoint is rejected before dispatch. |
-| `thinking` | Default effort only; an explicit native client preference wins. Omit or set `auto` to leave the upstream default. Other values: `none`, `low`, `medium`, `high`, `xhigh` (Chat and Responses), and `max`. Chat sends `reasoning_effort`; Responses sends `reasoning.effort` (`none` omits the default effort); Messages uses adaptive `thinking` and `output_config.effort` (`none` sends disabled). The model must support the chosen field and level. |
+| `protocol` | `auto` (also the default if omitted) follows the client's endpoint. `chat`, `responses`, and `messages` pin the *upstream* protocol; go-router translates when the client calls a different endpoint. |
+| `thinking` | A valid model override takes precedence over the client's setting, using the pinned 9router model capabilities and outbound shape. Omit or set `auto` to use normal client-intent handling. Other configuration values: `none`, `low`, `medium`, `high`, `xhigh`, `max`. The reference's model rules determine which overrides take effect. |
 | `context_window` and `max_output_tokens` | Token capacities to advertise via `/v1/models`, not tokenization, truncation or request rewriting. Zero or omission leaves the value unreported. |
-| `drop_summary` | For Responses only. Removes `reasoning.summary` from the outbound request even when present in the client body. It preserves other reasoning fields and does not filter the returned stream. |
+| `drop_summary` | Applies whenever the selected *upstream* protocol is Responses, including `auto` and converted requests. Removes outbound `reasoning.summary` while preserving Responses history items and returned events. |
 
-The node publishes the effective protocol and configured token capacities in
-`/v1/models`. Use the model's native client protocol and request body; this
-managed adapter does not translate between the three formats. A configuration
-receipt validates local routing and defaults, not an upstream account's model
-capabilities. In-flight requests keep the snapshot on which they started.
+The node publishes the upstream protocol setting and configured token capacities
+in `/v1/models`. Clients use the body for their own endpoint (`/v1/chat/completions`,
+`/v1/responses`, or `/v1/messages`). Managed VolceAPI uses native Go request,
+JSON response and SSE converters compared against the pinned 9router. One incoming
+request selects one upstream endpoint and makes at most one attempt. An upstream
+request rejection is reported without guessing a different protocol. Choose the
+model's upstream protocol and thinking settings in the artifact; validation and
+publication do not contact VolceAPI. In-flight requests keep their snapshot.
+
+This includes the pinned reference's non-streaming quirk: a Messages upstream
+returns Chat Completions JSON to a Responses client; the streamed case emits
+Responses events. See [reference and verification](../internal/volcebridge/README.md).
 
 See the [two-instance operations pilot](roadmap/fleet-pilot.md) for fleet scope.
 Cross-host authentication, controller and Dashboard publication, and more general

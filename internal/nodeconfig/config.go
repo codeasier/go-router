@@ -218,8 +218,8 @@ func (w *wireModel) UnmarshalJSON(src []byte) error {
 	); err != nil {
 		return err
 	}
-	switch p.UpstreamProtocol() {
-	case catalog.ProtocolChat, catalog.ProtocolResponses, catalog.ProtocolMessages:
+	switch p.ProtocolSetting() {
+	case "auto", catalog.ProtocolChat, catalog.ProtocolResponses, catalog.ProtocolMessages:
 	default:
 		return ErrInvalid
 	}
@@ -228,9 +228,7 @@ func (w *wireModel) UnmarshalJSON(src []byte) error {
 	default:
 		return ErrInvalid
 	}
-	if p.ContextWindow < 0 || p.MaxOutputTokens < 0 || (p.ContextWindow > 0 && p.MaxOutputTokens > p.ContextWindow) ||
-		(p.DropSummary && p.UpstreamProtocol() != catalog.ProtocolResponses) ||
-		(p.Thinking == "xhigh" && p.UpstreamProtocol() == catalog.ProtocolMessages) {
+	if p.ContextWindow < 0 || p.MaxOutputTokens < 0 || (p.ContextWindow > 0 && p.MaxOutputTokens > p.ContextWindow) {
 		return ErrInvalid
 	}
 	return nil

@@ -20,6 +20,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/minimaxcodewire"
 	"github.com/codeasier/go-router/internal/oauthconnection"
+	"github.com/codeasier/go-router/internal/protocol"
 )
 
 const (
@@ -162,6 +163,13 @@ func (h *Handler) prepare(raw []byte) ([]byte, bool, bool) {
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h != nil && protocol.FormatForPath(r.URL.EscapedPath()) != "" && r.URL.EscapedPath() != "/v1/messages" {
+		protocol.Wrap(provider, h.binding.Model, protocol.Messages, http.HandlerFunc(h.serveNative)).ServeHTTP(w, r)
+		return
+	}
+	h.serveNative(w, r)
+}
+func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.URL.EscapedPath() != "/v1/messages" {
 		failure(w, 404, "unknown_route")

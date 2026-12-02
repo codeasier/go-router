@@ -46,8 +46,8 @@ hints. No external DNS, vendor connections or real tokens are required.
 | Failure handling | No redirect, replay after connection loss, usage after disconnect/truncation, or fabricated counters. Unavailable journal and cross-account credential are rejected before transport. |
 
 **Not an assertion of full provider parity:** no real supplier was contacted,
-production route registered, or account logged in. This lane handles native
-Anthropic Messages only; it is not an OpenAI-to-Anthropic translator. It
+production route registered, or account logged in. This lane dispatches native
+Anthropic Messages; Chat and Responses clients use the [Go protocol bridge](../protocol/README.md). It
 identifies itself as go-router rather than impersonating another application.
 Provider-specific interactive onboarding, desktop/lease credentials, implicit
 account switching, and automatic retries are not implemented here. Any

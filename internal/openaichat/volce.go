@@ -15,17 +15,8 @@ const VolceChatBaseURL = "https://st8tp3ajl0df3n8b8l8qu.apigateway-cn-beijing.vo
 // stays absent on the wire; a schema is passed through without being rewritten
 // into the generic executor's system prompt.
 func PrepareVolceParsed(model string, input *ParsedRequest, accept []string) (*Prepared, error) {
-	return PrepareVolceChatWithThinking(model, input, accept, "")
-}
-
-// PrepareVolceChatWithThinking adds a model default only when the request does
-// not already express a thinking preference in a Chat-compatible shape.
-func PrepareVolceChatWithThinking(model string, input *ParsedRequest, accept []string, thinking string) (*Prepared, error) {
 	a := Adapter{endpoint: VolceChatBaseURL + "/chat/completions"}
 	return a.prepareChat(model, input, accept, func(fields map[string]json.RawMessage) error {
-		if thinking != "" && thinking != "auto" && !hasVolceChatThinking(fields) {
-			fields["reasoning_effort"], _ = json.Marshal(thinking)
-		}
 		// The catalog admits only literal model IDs (no thinking suffix);
 		// its final path component is the native model family.
 		base := model[strings.LastIndexByte(model, '/')+1:]
@@ -36,15 +27,6 @@ func PrepareVolceChatWithThinking(model string, input *ParsedRequest, accept []s
 		}
 		return applyVolceModel(model, fields)
 	})
-}
-
-func hasVolceChatThinking(fields map[string]json.RawMessage) bool {
-	for _, k := range []string{"reasoning_effort", "reasoning", "thinking", "enable_thinking", "thinking_budget", "thinkingConfig", "output_config"} {
-		if fields[k] != nil {
-			return true
-		}
-	}
-	return false
 }
 
 func applyVolceModel(model string, fields map[string]json.RawMessage) error {

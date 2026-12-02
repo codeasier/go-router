@@ -83,21 +83,21 @@ func TestSyntheticManagementConfigPush(t *testing.T) {
 				}
 			}
 		}
-		catalog(urls, []string{"chat", "chat"})
-		request(http.MethodPost, urls.admin+managementConfigValidatePath, n.writeKey, strings.Replace(update, `"responses"`, `"chat"`, 1), 400)
+		catalog(urls, []string{"auto", "auto"})
+		request(http.MethodPost, urls.admin+managementConfigValidatePath, n.writeKey, strings.Replace(update, `"responses"`, `"bogus"`, 1), 400)
 		request(http.MethodPost, urls.admin+managementConfigValidatePath, n.writeKey, update, 200)
-		catalog(urls, []string{"chat", "chat"})
+		catalog(urls, []string{"auto", "auto"})
 		applied := request(http.MethodPut, urls.admin+managementConfigPath, n.writeKey, update, 200, "base")
 		assertManagementConfigStatus(t, "publish model policy", applied, n.id, managementConfigDocument{revision: "policy", body: update})
 		catalog(urls, []string{"responses", "messages"})
-		request(http.MethodPost, urls.data+"/v1/chat/completions", "", `{"model":"volceapi/fixture-a"}`, 404)
-		request(http.MethodPost, urls.data+"/v1/responses", "", `{"model":"volceapi/fixture-b","input":"fixture"}`, 404)
+		request(http.MethodPost, urls.data+"/v1/chat/completions", "", `{"model":"volceapi/absent"}`, 404)
+		request(http.MethodPost, urls.data+"/v1/responses", "", `{"model":"volceapi/absent","input":"fixture"}`, 404)
 		stop()
 		restarted, _ := n.start(t, bin, client, true)
 		catalog(restarted, []string{"responses", "messages"})
 		after, err := os.ReadFile(journalPath)
 		if err != nil || !bytes.Equal(before, after) {
-			t.Fatal("validation, application or a mismatched request dispatched to the provider")
+			t.Fatal("validation, application or an unknown model dispatched to the provider")
 		}
 	})
 

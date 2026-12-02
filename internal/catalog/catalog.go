@@ -51,11 +51,20 @@ const (
 	ProtocolMessages  = "messages"
 )
 
-func (p ModelPolicy) UpstreamProtocol() string {
-	if p.Protocol == "" || p.Protocol == "auto" {
-		return ProtocolChat
+func (p ModelPolicy) ProtocolSetting() string {
+	if p.Protocol == "" {
+		return "auto"
 	}
 	return p.Protocol
+}
+
+// TargetProtocol selects the upstream before dispatch. Auto follows the client.
+func (p ModelPolicy) TargetProtocol(client string) string {
+	setting := p.ProtocolSetting()
+	if setting == "auto" {
+		return client
+	}
+	return setting
 }
 
 // Provider is canonical metadata, irrespective of the alias used to find it.

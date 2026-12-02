@@ -1,5 +1,9 @@
 # Single-flight text Chat (injected, not a runnable provider)
 
+`New` accepts Responses and Messages clients through the [native Go protocol
+bridge](../protocol/README.md), projecting them into this same selected text
+flight and converting the resulting JSON/SSE back into the client format.
+
 This package takes an actual HTTP Chat request for the pinned catalog's
 `gemini-pro-agent`, durably records the normalized inner request, calls one
 trusted injected exchange, and translates its stream into either OpenAI Chat

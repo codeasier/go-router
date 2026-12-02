@@ -21,6 +21,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/grokcliwire"
 	"github.com/codeasier/go-router/internal/oauthconnection"
+	"github.com/codeasier/go-router/internal/protocol"
 )
 
 const (
@@ -83,6 +84,13 @@ func reject(w http.ResponseWriter, status int, code string) {
 // ServeHTTP serves exactly POST /v1/responses. Neither request headers nor
 // payload can select another account, model, host or attempt ID.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h != nil && protocol.FormatForPath(r.URL.EscapedPath()) != "" && r.URL.EscapedPath() != "/v1/responses" {
+		protocol.Wrap(provider, h.model, protocol.Responses, http.HandlerFunc(h.serveNative)).ServeHTTP(w, r)
+		return
+	}
+	h.serveNative(w, r)
+}
+func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	if r.URL.EscapedPath() != "/v1/responses" || r.URL.RawQuery != "" || r.URL.ForceQuery {
 		reject(w, 404, "route_not_found")
 		return

@@ -45,7 +45,7 @@ func TestOpenCodeGoPilotCLI(t *testing.T) {
 		{"connection only", []string{"-opencode-go-chat-connection", label, "-generic-chat-journal", dir}, nil, false, false},
 		{"missing key", []string{"-opencode-go-chat-models", "glm-5", "-opencode-go-chat-connection", label, "-generic-chat-journal", dir}, nil, false, false},
 		{"no origin override", []string{"-generic-chat-provider", "opencode-go", "-generic-chat-base-url", "https://unused.invalid", "-generic-chat-models", "glm-5", "-generic-chat-journal", dir}, []string{"GO_ROUTER_GENERIC_CHAT_KEY=" + key}, false, false},
-		{"reject unknown second model", []string{"-opencode-go-chat-models", "glm-5,omen-alpha", "-opencode-go-chat-connection", label, "-generic-chat-journal", dir}, []string{"GO_ROUTER_OPENCODE_GO_CHAT_KEY=" + key}, false, false},
+		{"reject unknown second model", []string{"-opencode-go-chat-models", "glm-5,unknown", "-opencode-go-chat-connection", label, "-generic-chat-journal", dir}, []string{"GO_ROUTER_OPENCODE_GO_CHAT_KEY=" + key}, false, false},
 		{"no shared generic proxy", []string{"-opencode-go-chat-models", "glm-5", "-opencode-go-chat-connection", label, "-generic-chat-journal", dir}, []string{"GO_ROUTER_OPENCODE_GO_CHAT_KEY=" + key, "GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL=https://unused.invalid"}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
