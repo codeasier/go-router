@@ -38,6 +38,9 @@ finish against the snapshot they started with. Without `-synthetic-journal` a
 configuration is still metadata only. In synthetic mode even a nonempty
 directory is local **synthetic readiness**, not real-provider readiness.
 
+On Linux, [opt-in management API writes](node-management-api.md) provide a
+versioned alternative to editing the file and sending `SIGHUP`.
+
 The listener requires its literal loopback Host (no browser Origin header).
 The peer binds an ephemeral numeric loopback port; there is deliberately no
 provider URL, DNS, proxy, credential or automatic fallback. The journal is

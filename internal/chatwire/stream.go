@@ -12,11 +12,21 @@ type Event struct {
 	Data    []byte
 	HasData bool
 	Error   bool
+	Name    string
 }
 
 // NextEvent returns only fully delimited SSE frames. EOF within a frame is
 // never a message or a terminal marker. Support LF, CRLF and multi-line data.
 func NextEvent(r *bufio.Reader, remaining *int) (Event, bool) {
+	return nextEvent(r, remaining, false)
+}
+
+// NextTypedEvent also permits named events for native Responses and Messages.
+func NextTypedEvent(r *bufio.Reader, remaining *int) (Event, bool) {
+	return nextEvent(r, remaining, true)
+}
+
+func nextEvent(r *bufio.Reader, remaining *int, typed bool) (Event, bool) {
 	var e Event
 	for {
 		line, err := r.ReadSlice('\n')
@@ -41,10 +51,11 @@ func NextEvent(r *bufio.Reader, remaining *int) (Event, bool) {
 			e.HasData = true
 			e.Data = append(e.Data, bytes.TrimPrefix(value, []byte{' '})...)
 		case "event":
-			if e.Error || !bytes.Equal(bytes.TrimPrefix(value, []byte{' '}), []byte("error")) {
+			name := string(bytes.TrimPrefix(value, []byte{' '}))
+			if e.Name != "" || name == "" || (!typed && name != "error") {
 				return Event{}, false
 			}
-			e.Error = true
+			e.Name, e.Error = name, name == "error"
 		default:
 			return Event{}, false
 		}

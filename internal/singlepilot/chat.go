@@ -221,6 +221,14 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 }
 
 func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeout time.Duration, definitions []ChatAlias, connections ...Connection) (Routes, error) {
+	return connectionRoutesWithSlots(log, transport, timeout, definitions, make(chan struct{}, 16), connections...)
+}
+
+func connectionRoutesWithSlots(log journal, transport http.RoundTripper, timeout time.Duration, definitions []ChatAlias, slots chan struct{}, connections ...Connection) (Routes, error) {
+	return configuredConnectionRoutes(log, transport, timeout, definitions, slots, nil, connections...)
+}
+
+func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeout time.Duration, definitions []ChatAlias, slots chan struct{}, managedVolce map[string]catalog.ModelPolicy, connections ...Connection) (Routes, error) {
 	if log == nil || transport == nil || len(connections) == 0 || len(connections) > 16 || timeout <= 0 {
 		return nil, errors.New("invalid Chat connections")
 	}
@@ -269,7 +277,7 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 					return nil, err
 				}
 			}
-			models = append(models, catalog.ModelSpec{ID: name})
+			models = append(models, catalog.ModelSpec{ID: name, Policy: managedVolce[name]})
 		}
 		specs = append(specs, catalog.ProviderSpec{ID: c.id, Aliases: c.aliases, Transport: "provider-chat", Models: models})
 		byID[c.id] = c
@@ -283,13 +291,24 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 		return nil, err
 	}
 	type listedModel struct {
-		ID      string `json:"id"`
-		Object  string `json:"object"`
-		OwnedBy string `json:"owned_by"`
+		ID              string `json:"id"`
+		Object          string `json:"object"`
+		OwnedBy         string `json:"owned_by"`
+		Protocol        string `json:"protocol,omitempty"`
+		ContextWindow   int    `json:"context_window,omitempty"`
+		MaxOutputTokens int    `json:"max_output_tokens,omitempty"`
 	}
 	models := make([]listedModel, 0)
+	var nativeResponses, nativeMessages bool
 	for _, m := range registry.List() {
-		models = append(models, listedModel{m.ID, "model", m.ProviderID})
+		entry := listedModel{ID: m.ID, Object: "model", OwnedBy: m.ProviderID}
+		if managedVolce != nil {
+			entry.Protocol = m.Policy.UpstreamProtocol()
+			entry.ContextWindow, entry.MaxOutputTokens = m.Policy.ContextWindow, m.Policy.MaxOutputTokens
+			nativeResponses = nativeResponses || entry.Protocol == catalog.ProtocolResponses
+			nativeMessages = nativeMessages || entry.Protocol == catalog.ProtocolMessages
+		}
+		models = append(models, entry)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -298,9 +317,21 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 	mux.HandleFunc("GET /v1/models", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]any{"object": "list", "data": models})
 	})
-	slots := make(chan struct{}, 16)
 	dispatch := func(w http.ResponseWriter, r *http.Request) {
-		responses := r.URL.Path == "/v1/responses"
+		var protocol string
+		switch r.URL.EscapedPath() {
+		case "/v1/chat/completions":
+			protocol = catalog.ProtocolChat
+		case "/v1/responses":
+			protocol = catalog.ProtocolResponses
+		case "/v1/messages":
+			protocol = catalog.ProtocolMessages
+		default:
+			reject(w, 404, "unknown route")
+			return
+		}
+		native := managedVolce != nil && protocol != catalog.ProtocolChat
+		xaiResponses := managedVolce == nil && protocol == catalog.ProtocolResponses
 		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || media != "application/json" || len(r.Header.Values("Content-Type")) != 1 || r.URL.RawQuery != "" || r.URL.ForceQuery {
 			reject(w, 400, "invalid Chat request")
@@ -326,7 +357,9 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 		// Check structure before lookup, then apply the real route's model and
 		// stream negotiation once, before recording intent or dispatching.
 		parse := openaichat.ParseClientRequest
-		if responses {
+		if native {
+			parse = openaichat.ParseVolceNative
+		} else if xaiResponses {
 			parse = openaichat.ParseXAIResponses
 		}
 		input, err := parse(body)
@@ -335,7 +368,7 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 			return
 		}
 		model, aliased := aliases[input.Model()]
-		if responses || !aliased {
+		if protocol != catalog.ProtocolChat || !aliased {
 			model, err = registry.Lookup(input.Model())
 			if err != nil {
 				reject(w, 404, "unknown model")
@@ -343,15 +376,21 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 			}
 		}
 		connection := byID[model.ProviderID]
-		if responses && !connection.xaiResponses {
+		if managedVolce != nil && model.Policy.UpstreamProtocol() != protocol {
+			reject(w, 404, "model is not configured for this protocol")
+			return
+		}
+		if xaiResponses && !connection.xaiResponses {
 			reject(w, 404, "unknown Responses model")
 			return
 		}
 		var request preparedChat
-		operation := "chat"
-		if responses {
-			operation = "responses"
+		if native {
+			request, err = openaichat.PrepareVolceNative(model.Name, input, model.Policy)
+		} else if xaiResponses {
 			request, err = openaichat.PrepareXAIResponses(model.Name, input, r.Header.Values("Accept"))
+		} else if managedVolce != nil {
+			request, err = openaichat.PrepareVolceChatWithThinking(model.Name, input, r.Header.Values("Accept"), model.Policy.Thinking)
 		} else {
 			request, err = connection.prepareChat(model.Name, input, r.Header, resolver)
 		}
@@ -371,7 +410,7 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 			return
 		}
 		if err = log.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: model.ProviderID,
-			Model: model.ID, ConnectionID: connection.connectionID(), Operation: operation, BodyDigest: request.BodyDigest()}); err != nil {
+			Model: model.ID, ConnectionID: connection.connectionID(), Operation: protocol, BodyDigest: request.BodyDigest()}); err != nil {
 			reject(w, 503, "dispatch journal unavailable")
 			return
 		}
@@ -417,6 +456,10 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 			}
 			return nil
 		})
+		if err != nil && started && native {
+			// Never report a partial native stream as a clean HTTP completion.
+			panic(http.ErrAbortHandler)
+		}
 		if err != nil && !started {
 			if ctx.Err() == nil && errors.Is(err, openaichat.ErrHTTPStatus) {
 				switch {
@@ -435,8 +478,11 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 		// An interrupted stream ends without a fabricated [DONE] or a second call.
 	}
 	mux.HandleFunc("POST /v1/chat/completions", dispatch)
-	if byID["xai"].xaiResponses {
+	if byID["xai"].xaiResponses || nativeResponses {
 		mux.HandleFunc("POST /v1/responses", dispatch)
+	}
+	if nativeMessages {
+		mux.HandleFunc("POST /v1/messages", dispatch)
 	}
 	return &routeSnapshot{handler: mux, registry: registry}, nil
 }

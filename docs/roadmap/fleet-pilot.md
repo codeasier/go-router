@@ -61,6 +61,17 @@ also checks that stopping the Dashboard does not interrupt the data plane.
 It does not implement publication from the Dashboard, ingress reconciliation
 or an in-flight drain. No live upstream or production nodes are involved.
 
+## Node-side configuration publication
+
+The [node management API](../node-management-api.md) adds an opt-in publish
+path for Linux synthetic nodes. The integration test starts two independent
+gateway processes and verifies validation, split apply and convergence, exact
+retry, rollback and restart against their actual synthetic Chat routes. The
+Dashboard preflight still only previews and reads receipts. The same interface
+also supports a Linux node managing one operator-bound native VolceAPI Chat
+connection. Controller-driven publication over authenticated cross-host
+transport remains the next fleet step.
+
 ## Acceptance
 
 - Add one model in the Dashboard once. Both eligible nodes confirm applying the same revision and serve the intended model. If one node rejects the change, show intended versus applied revision, error and stale telemetry status. Exclude incompatible nodes from new traffic for the affected route without unnecessarily removing healthy unrelated routes.

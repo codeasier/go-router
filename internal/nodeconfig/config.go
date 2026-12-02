@@ -18,7 +18,8 @@ import (
 	"github.com/codeasier/go-router/internal/catalog"
 )
 
-const maxConfigBytes = 1 << 20
+// MaxConfigBytes is the shared size limit for file and HTTP artifacts.
+const MaxConfigBytes = 1 << 20
 
 var (
 	ErrPathRequired = errors.New("node config: an explicit local file path is required")
@@ -34,12 +35,28 @@ var (
 // suitable for operator display; do not put credentials or URLs in it.
 var revisionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
+// ValidRevision validates an opaque snapshot revision label.
+func ValidRevision(revision string) bool { return revisionPattern.MatchString(revision) }
+
 // Snapshot is a validated configuration value. It exposes no editable slices,
 // maps, file path or source bytes.
 type Snapshot struct {
 	revision string
 	digest   [sha256.Size]byte
 	catalog  catalog.Registry
+	bindings []ProviderBinding
+}
+
+// ProviderBinding carries deployment-independent connection metadata. It
+// includes disabled definitions so a route builder can enforce its own scope.
+type ProviderBinding struct {
+	ID, Transport, CredentialRef          string
+	HasAliases, HasModelTransportOverride bool
+	HasModelPolicy                        bool
+}
+
+func (s *Snapshot) ProviderBindings() []ProviderBinding {
+	return append([]ProviderBinding(nil), s.bindings...)
 }
 
 func (s *Snapshot) Revision() string { return s.revision }
@@ -70,7 +87,7 @@ func Load(path string) (*Snapshot, error) {
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, ErrRead
 	}
-	if info.Size() > maxConfigBytes {
+	if info.Size() > MaxConfigBytes {
 		return nil, ErrSize
 	}
 	f, err := openRegular(path, info)
@@ -78,14 +95,11 @@ func Load(path string) (*Snapshot, error) {
 		return nil, err
 	}
 	defer f.Close()
-	src, err := io.ReadAll(io.LimitReader(f, maxConfigBytes+1))
+	src, err := io.ReadAll(io.LimitReader(f, MaxConfigBytes+1))
 	if err != nil {
 		return nil, ErrRead
 	}
-	if len(src) > maxConfigBytes {
-		return nil, ErrSize
-	}
-	return parse(src)
+	return Parse(src)
 }
 
 // The caller's path is trusted. On Unix the open is nonblocking so even
@@ -104,7 +118,11 @@ func openRegular(path string, before os.FileInfo) (*os.File, error) {
 	return f, nil
 }
 
-func parse(src []byte) (*Snapshot, error) {
+// Parse validates a complete artifact and derives its exact-byte identity.
+func Parse(src []byte) (*Snapshot, error) {
+	if len(src) > MaxConfigBytes {
+		return nil, ErrSize
+	}
 	var w wireConfig
 	if !utf8.Valid(src) || json.Unmarshal(src, &w) != nil {
 		return nil, ErrInvalid
@@ -112,7 +130,7 @@ func parse(src []byte) (*Snapshot, error) {
 	if w.version != 1 {
 		return nil, ErrVersion
 	}
-	if !revisionPattern.MatchString(w.revision) {
+	if !ValidRevision(w.revision) {
 		return nil, ErrRevision
 	}
 
@@ -127,7 +145,20 @@ func parse(src []byte) (*Snapshot, error) {
 			return nil, ErrCatalog
 		}
 	}
-	return &Snapshot{revision: w.revision, digest: sha256.Sum256(src), catalog: *validated}, nil
+	bindings := make([]ProviderBinding, 0, len(w.providers))
+	for _, p := range w.providers {
+		if p.credentialRef != "" && !ValidRevision(p.credentialRef) {
+			return nil, ErrInvalid
+		}
+		b := ProviderBinding{ID: p.spec.ID, Transport: p.spec.Transport, CredentialRef: p.credentialRef, HasAliases: len(p.spec.Aliases) != 0}
+		for _, m := range p.models {
+			b.HasAliases = b.HasAliases || len(m.spec.Aliases) != 0
+			b.HasModelTransportOverride = b.HasModelTransportOverride || (m.spec.Transport != "" && m.spec.Transport != p.spec.Transport)
+			b.HasModelPolicy = b.HasModelPolicy || m.spec.Policy != (catalog.ModelPolicy{})
+		}
+		bindings = append(bindings, b)
+	}
+	return &Snapshot{revision: w.revision, digest: sha256.Sum256(src), catalog: *validated, bindings: bindings}, nil
 }
 
 type wireConfig struct {
@@ -145,9 +176,10 @@ func (w *wireConfig) UnmarshalJSON(src []byte) error {
 }
 
 type wireProvider struct {
-	spec    catalog.ProviderSpec
-	enabled bool
-	models  []wireModel
+	spec          catalog.ProviderSpec
+	enabled       bool
+	models        []wireModel
+	credentialRef string
 }
 
 func (w *wireProvider) UnmarshalJSON(src []byte) error {
@@ -158,6 +190,7 @@ func (w *wireProvider) UnmarshalJSON(src []byte) error {
 		field{"aliases", &w.spec.Aliases, false},
 		field{"display_name", &w.spec.DisplayName, false},
 		field{"category", &w.spec.Category, false},
+		field{"credential_ref", &w.credentialRef, false},
 		field{"transport", &w.spec.Transport, true},
 		field{"models", &w.models, true},
 	)
@@ -170,13 +203,37 @@ type wireModel struct {
 
 func (w *wireModel) UnmarshalJSON(src []byte) error {
 	w.enabled = true
-	return object(src,
+	p := &w.spec.Policy
+	if err := object(src,
 		field{"id", &w.spec.ID, true},
 		field{"enabled", &w.enabled, false},
 		field{"aliases", &w.spec.Aliases, false},
 		field{"display_name", &w.spec.DisplayName, false},
 		field{"transport", &w.spec.Transport, false},
-	)
+		field{"protocol", &p.Protocol, false},
+		field{"thinking", &p.Thinking, false},
+		field{"context_window", &p.ContextWindow, false},
+		field{"max_output_tokens", &p.MaxOutputTokens, false},
+		field{"drop_summary", &p.DropSummary, false},
+	); err != nil {
+		return err
+	}
+	switch p.UpstreamProtocol() {
+	case catalog.ProtocolChat, catalog.ProtocolResponses, catalog.ProtocolMessages:
+	default:
+		return ErrInvalid
+	}
+	switch p.Thinking {
+	case "", "auto", "none", "low", "medium", "high", "xhigh", "max":
+	default:
+		return ErrInvalid
+	}
+	if p.ContextWindow < 0 || p.MaxOutputTokens < 0 || (p.ContextWindow > 0 && p.MaxOutputTokens > p.ContextWindow) ||
+		(p.DropSummary && p.UpstreamProtocol() != catalog.ProtocolResponses) ||
+		(p.Thinking == "xhigh" && p.UpstreamProtocol() == catalog.ProtocolMessages) {
+		return ErrInvalid
+	}
+	return nil
 }
 
 func (w wireConfig) providersForCatalog() ([]catalog.ProviderSpec, []catalog.ProviderSpec) {
