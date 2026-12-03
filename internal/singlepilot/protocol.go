@@ -9,12 +9,15 @@ import (
 
 func (c Connection) prepareProtocol(ctx context.Context, model, source string, raw []byte, input *openaichat.ParsedRequest, headers http.Header, resolver *openaichat.OpenCodeGoSessionResolver) (preparedChat, string, error) {
 	target := protocol.Target(c.id, model, source, "")
-	endpoint := c.baseURL + "/chat/completions"
+	if c.upstreamProtocol != "" {
+		target = c.upstreamProtocol
+	}
 	session := ""
 	path := "/" + target
 	if target == protocol.Chat {
 		path = "/chat/completions"
 	}
+	endpoint := c.baseURL + path
 	switch c.id {
 	case "volceapi":
 		endpoint = openaichat.VolceChatBaseURL + path

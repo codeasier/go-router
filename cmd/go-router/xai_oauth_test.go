@@ -94,7 +94,7 @@ func TestOperatorXAIOAuthStartup(t *testing.T) {
 			if tc.edit != nil {
 				tc.edit(&o)
 			}
-			s, cleanup, err := prepareProviderChat(tc.addr, "", "", "", "", tc.apiModels, "", "", journal, nil, openCodeGoFlags{}, &o, false)
+			s, cleanup, err := prepareProviderChat(tc.addr, "", "", "", "", tc.apiModels, "", "", journal, nil, openCodeGoFlags{}, &o, false, providerChatSettings{})
 			if err == nil || s != nil || cleanup != nil {
 				t.Fatal("invalid composition did not fail closed")
 			}
@@ -102,7 +102,7 @@ func TestOperatorXAIOAuthStartup(t *testing.T) {
 	}
 	t.Run("no generic proxy", func(t *testing.T) {
 		t.Setenv("GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL", "https://fixture.invalid")
-		s, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, &operator, false)
+		s, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, &operator, false, providerChatSettings{})
 		if err == nil || s != nil || cleanup != nil {
 			t.Fatal("native OAuth with generic strict proxy accepted")
 		}
@@ -110,10 +110,10 @@ func TestOperatorXAIOAuthStartup(t *testing.T) {
 
 	// A static credential alone cannot select either mode; when static mode
 	// is explicitly configured it still lists its own models without OAuth.
-	if s, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, nil, false); err == nil || s != nil || cleanup != nil {
+	if s, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, nil, false, providerChatSettings{}); err == nil || s != nil || cleanup != nil {
 		t.Fatal("an ambient key enabled native OAuth")
 	}
-	static, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "grok-3", "", "", journal, nil, openCodeGoFlags{}, nil, false)
+	static, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "grok-3", "", "", journal, nil, openCodeGoFlags{}, nil, false, providerChatSettings{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestOperatorXAIOAuthStartup(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"xai/grok-3"`) || strings.Contains(w.Body.String(), "grok-4") {
 		t.Fatal("API-key catalog changed")
 	}
-	srv, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, &operator, false)
+	srv, cleanup, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", journal, nil, openCodeGoFlags{}, &operator, false, providerChatSettings{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +284,7 @@ func TestOperatorXAIOAuthPriorityValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			o := op
 			o.account, o.connectionID, o.candidates = tc.account, tc.connection, tc.candidates
-			s, closeJournal, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", dir, nil, openCodeGoFlags{}, &o, false)
+			s, closeJournal, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", dir, nil, openCodeGoFlags{}, &o, false, providerChatSettings{})
 			if err == nil || s != nil || closeJournal != nil {
 				if closeJournal != nil {
 					closeJournal()
@@ -332,7 +332,7 @@ func TestOperatorXAIOAuthPriorityNoFallback(t *testing.T) {
 					return oauthconnection.Credentials{}, errors.New("synthetic-private-failure")
 				},
 			}
-			s, closeJournal, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", dir, nil, openCodeGoFlags{}, &op, false)
+			s, closeJournal, err := prepareProviderChat(xaiPilotHost, "", "", "", "", "", "", "", dir, nil, openCodeGoFlags{}, &op, false, providerChatSettings{})
 			if err != nil {
 				t.Fatal(err)
 			}

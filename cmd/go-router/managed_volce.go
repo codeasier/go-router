@@ -16,7 +16,7 @@ const (
 	volceRef       = "local-volceapi"
 )
 
-func prepareManagedVolce(addr, dir string, config *localConfiguration) (*server.Server, func(), error) {
+func prepareManagedVolce(addr, dir string, config *localConfiguration, maxInFlight int) (*server.Server, func(), error) {
 	srv, err := server.NewLocalProvider(addr, http.HandlerFunc(config.serveActive))
 	if err != nil {
 		return nil, nil, err
@@ -25,7 +25,7 @@ func prepareManagedVolce(addr, dir string, config *localConfiguration) (*server.
 	if err != nil {
 		return nil, nil, err
 	}
-	compile, err := singlepilot.ManagedVolce(config.providerKey, journal)
+	compile, err := singlepilot.ManagedVolceWithOptions(config.providerKey, journal, singlepilot.RouteOptions{MaxInFlight: maxInFlight})
 	if err != nil {
 		journal.Close()
 		return nil, nil, err

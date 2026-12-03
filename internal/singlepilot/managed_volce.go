@@ -14,6 +14,10 @@ import (
 // credential. All generations share the same transport and admission slots.
 // Compiling never sends a request or records an intent.
 func ManagedVolce(key string, log journal) (func([]catalog.Model) (Routes, error), error) {
+	return ManagedVolceWithOptions(key, log, RouteOptions{})
+}
+
+func ManagedVolceWithOptions(key string, log journal, options RouteOptions) (func([]catalog.Model) (Routes, error), error) {
 	if log == nil {
 		return nil, errors.New("managed VolceAPI requires a dispatch journal")
 	}
@@ -28,7 +32,11 @@ func ManagedVolce(key string, log journal) (func([]catalog.Model) (Routes, error
 	if _, err := probe.NewRequest(context.Background(), key); err != nil {
 		return nil, err
 	}
-	return managedVolceCompiler(key, log, chatTransport(), make(chan struct{}, 16)), nil
+	slots, err := admissionSlots(options.MaxInFlight)
+	if err != nil || len(options.ModelAliases) != 0 {
+		return nil, errors.New("invalid managed VolceAPI route options")
+	}
+	return managedVolceCompiler(key, log, chatTransport(), slots), nil
 }
 
 func managedVolceCompiler(key string, log journal, transport http.RoundTripper, slots chan struct{}) func([]catalog.Model) (Routes, error) {

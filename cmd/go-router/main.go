@@ -32,6 +32,8 @@ func run() int {
 	genericBase := flag.String("generic-chat-base-url", "", "enable one operator-configured HTTPS Chat upstream; numeric loopback -addr only")
 	genericProvider := flag.String("generic-chat-provider", "", "generic provider namespace")
 	genericModels := flag.String("generic-chat-models", "", "comma-separated upstream model IDs")
+	genericProtocol := flag.String("generic-chat-protocol", "", "custom connection upstream protocol: chat (default) or responses")
+	chatMaxInFlight := flag.Int("chat-max-in-flight", singlepilot.DefaultMaxInFlight, "maximum admitted provider Chat/Responses/Messages requests (1-16384)")
 	genericJournal := flag.String("generic-chat-journal", "", "existing private dispatch journal for the Chat pilot")
 	var chatAliases chatAliasFlags
 	flag.Var(&chatAliases, "chat-model-alias", "repeatable bare=canonical-provider/model for already configured Chat")
@@ -117,6 +119,20 @@ func run() int {
 	inference := server.New(*addr)
 	genericEnabled := *genericBase != "" || *genericProvider != "" || *genericModels != ""
 	nativeChatEnabled := *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *openCodeModels != ""
+	var protocolSet, admissionSet bool
+	flag.Visit(func(f *flag.Flag) {
+		protocolSet = protocolSet || f.Name == "generic-chat-protocol"
+		admissionSet = admissionSet || f.Name == "chat-max-in-flight"
+	})
+	if protocolSet && (!genericEnabled || (*genericProtocol != "chat" && *genericProtocol != "responses")) {
+		logger.Error("generic-chat-protocol requires a generic connection and must be chat or responses")
+		return 1
+	}
+	if *chatMaxInFlight < 1 || *chatMaxInFlight > singlepilot.MaxInFlightLimit || admissionSet && !genericEnabled && !nativeChatEnabled && !*managedVolce {
+		logger.Error("chat-max-in-flight requires provider Chat and a limit from 1 to 16384")
+		return 1
+	}
+	chatSettings := providerChatSettings{upstreamProtocol: *genericProtocol, maxInFlight: *chatMaxInFlight}
 	if len(chatAliases.definitions) != 0 && !genericEnabled && !nativeChatEnabled {
 		logger.Error("Chat model aliases require explicitly configured Chat")
 		return 1
@@ -169,7 +185,7 @@ func run() int {
 		return 1
 	}
 	if *managedVolce {
-		pilot, cleanup, err := prepareManagedVolce(*addr, *genericJournal, config)
+		pilot, cleanup, err := prepareManagedVolce(*addr, *genericJournal, config, *chatMaxInFlight)
 		if err != nil {
 			logger.Error("invalid managed VolceAPI configuration")
 			return 1
@@ -185,7 +201,7 @@ func run() int {
 		if genericEnabled || nativeChatEnabled || *xiaomiRegion != "" || *openCodeConnection != "" || *genericJournal != "" {
 			var cleanup func()
 			var err error
-			chat, cleanup, err = openProviderChat(*genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses, chatAliases.definitions...)
+			chat, cleanup, err = openProviderChat(*genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses, chatSettings, chatAliases.definitions...)
 			if err != nil {
 				logger.Error("invalid provider Chat configuration", "err", err)
 				return 1
@@ -205,6 +221,7 @@ func run() int {
 			chat = &embeddingChatFlags{
 				provider: *genericProvider, models: *genericModels, base: *genericBase,
 				journal: *genericJournal, headersJSON: headersJSON, volceModels: *volceModels, aliases: chatAliases.definitions,
+				settings: chatSettings,
 			}
 		}
 		pilot, cleanup, err := prepareEmbeddings(*addr, embeddings, chat)
@@ -221,7 +238,7 @@ func run() int {
 		}
 		// This executable has no trusted xAI OAuth provisioning/refresh adapter.
 		// Static xAI flags must never implicitly opt in to OAuth.
-		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses, chatAliases.definitions...)
+		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses, chatSettings, chatAliases.definitions...)
 		if err != nil {
 			logger.Error("invalid provider Chat configuration", "err", err)
 			return 1

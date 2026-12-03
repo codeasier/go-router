@@ -51,11 +51,11 @@ func buildVolceCoexistFixture(t *testing.T, tmp string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := []byte("return connectionRoutes(log, chatTransport(), 30*time.Second, connections...)")
+	old := []byte("return connectionRoutesWithSlots(log, chatTransport(), 30*time.Second, options.ModelAliases, slots, connections...)")
 	if bytes.Count(b, old) != 1 {
 		t.Fatal("native test seam moved")
 	}
-	replacement := bytes.Replace(b, old, []byte("return connectionRoutes(log, volceFixtureTransport(), 30*time.Second, connections...)"), 1)
+	replacement := bytes.Replace(b, old, []byte("return connectionRoutesWithSlots(log, volceFixtureTransport(), 30*time.Second, options.ModelAliases, slots, connections...)"), 1)
 	hook := `package singlepilot
 import ("context"; "crypto/tls"; "net"; "net/http"; "net/url"; "os"; "github.com/codeasier/go-router/internal/openaichat")
 func volceFixtureTransport() *http.Transport {
@@ -324,10 +324,10 @@ func testVolceChatAndEmbeddings(t *testing.T, stock string) {
 			{"/v1/chat/completions", strings.Replace(volceMixedChatReq, volceMixedChatID, "volce/kimi-k3", 1)},
 			{"/v1/embeddings", strings.Replace(volceMixedEmbReq, volceMixedEmbID, volceMixedChatID, 1)},
 			{"/v1/embeddings", strings.Replace(volceMixedEmbReq, "z-vector", "real-vector", 1)},
-			{"/v1/responses", volceMixedChatReq},
 		} {
 			expect(base, "POST", row.path, row.body, false, 404, "")
 		}
+		expect(base, "POST", "/v1/responses", volceMixedChatReq, false, 400, "")
 		checkCounts(0, 0)
 		expect(base, "POST", "/v1/chat/completions", volceMixedChatReq, false, 200, "fixture-chat")
 		expect(base, "POST", "/v1/embeddings", volceMixedEmbReq, false, 200, `"embedding":[0.5]`)
