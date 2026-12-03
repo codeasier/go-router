@@ -26,7 +26,7 @@ native execution support and are not silently treated as text.
 | xAI API key / OAuth | The existing connection remains the owner. Responses and Messages convert to its native Chat endpoint. The explicitly selected older text-Responses adapter is retained. |
 | Xiaomi Token Plan | Region belongs to the operator connection. Messages uses the native regional Messages endpoint with `x-api-key`; Responses converts to native Chat. |
 | OpenCode Go | Per-model `supportedFormats`/`targetFormat` choose the endpoint. Messages has its own auth header; all protocols use the connection-scoped session resolver. The curated Responses-only and Messages-only models can also be configured. |
-| Custom OpenAI-compatible | Responses and Messages convert to the operator's fixed Chat endpoint, with the existing schema fallback and origin-header/proxy settings. |
+| Custom OpenAI-compatible | The operator pins Chat or Responses per connection. All three client formats use that fixed upstream; Chat retains its schema fallback. Origin-header/proxy settings remain connection-bound. |
 | Codex / Codex Backup | Adds Messages ingress to both lane-specific native Responses bridges. Existing Chat, Responses, Lite and Compact processing stays in `codexwire`. |
 | MiniMax Code | Chat and Responses convert to the existing native Messages handler. Its model projection, OAuth binding, quota rules and dispatch fence remain authoritative. |
 | Grok CLI | Chat and Messages convert to the selected native Responses handler, retaining encrypted continuity and its session/turn allocator. |

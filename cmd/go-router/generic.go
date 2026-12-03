@@ -14,8 +14,13 @@ type openCodeGoFlags struct {
 	models, connectionID string
 }
 
-func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool, aliases ...singlepilot.ChatAlias) (*server.Server, func(), error) {
-	routes, cleanup, err := openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir, headersJSON, openCode, xaiOAuth, xaiResponses, aliases...)
+type providerChatSettings struct {
+	upstreamProtocol string
+	maxInFlight      int
+}
+
+func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool, settings providerChatSettings, aliases ...singlepilot.ChatAlias) (*server.Server, func(), error) {
+	routes, cleanup, err := openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir, headersJSON, openCode, xaiOAuth, xaiResponses, settings, aliases...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -27,7 +32,7 @@ func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, regio
 	return srv, cleanup, nil
 }
 
-func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool, aliases ...singlepilot.ChatAlias) (singlepilot.Routes, func(), error) {
+func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool, settings providerChatSettings, aliases ...singlepilot.ChatAlias) (singlepilot.Routes, func(), error) {
 	generic := provider != "" || models != "" || base != ""
 	native := volce != "" || xai != "" || xiaomi != "" || openCode.models != "" || xaiOAuth != nil
 	if xaiResponses && (xai == "" || xaiOAuth != nil) {
@@ -51,7 +56,10 @@ func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir st
 	if !generic && headersJSON != nil {
 		return nil, nil, errors.New("outbound headers require a generic Chat connection")
 	}
-	options := singlepilot.ChatOptions{HeadersJSON: headersJSON, ModelAliases: aliases}
+	if !generic && settings.upstreamProtocol != "" {
+		return nil, nil, errors.New("generic upstream protocol requires a generic connection")
+	}
+	options := singlepilot.ChatOptions{HeadersJSON: headersJSON, ModelAliases: aliases, UpstreamProtocol: settings.upstreamProtocol, MaxInFlight: settings.maxInFlight}
 	if proxy, configured := os.LookupEnv("GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL"); configured {
 		if native {
 			return nil, nil, errors.New("the generic strict proxy cannot be combined with a native Chat connection")
@@ -111,18 +119,14 @@ func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir st
 			connections = append(connections, c)
 		}
 		if generic {
-			c, configErr := singlepilot.GenericConfigured(provider, names, base, key, headersJSON)
+			c, configErr := singlepilot.GenericWithProtocol(provider, names, base, key, settings.upstreamProtocol, headersJSON)
 			if configErr != nil {
 				closeJournal()
 				return nil, nil, configErr
 			}
 			connections = append(connections, c)
 		}
-		if len(aliases) == 0 {
-			routes, err = singlepilot.NewConnections(journal, connections...)
-		} else {
-			routes, err = singlepilot.NewConnectionsWithAliases(journal, aliases, connections...)
-		}
+		routes, err = singlepilot.NewConnectionsWithOptions(journal, singlepilot.RouteOptions{ModelAliases: aliases, MaxInFlight: settings.maxInFlight}, connections...)
 	}
 	if err != nil {
 		closeJournal()

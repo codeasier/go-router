@@ -60,6 +60,9 @@ The configuration API selects models for this one binding and the native adapter
 uses its fixed HTTPS destination. It does not register arbitrary destinations or
 accept bearer values. Use canonical model IDs; `transport: "volce-chat"` selects
 the VolceAPI adapter, and each model's `protocol` selects the upstream endpoint.
+The startup option `-chat-max-in-flight` sets the shared admission bound (default
+16, range 1-16,384), retained across model snapshot updates. It is not a field in
+the published configuration artifact.
 
 ```json
 {"schema_version":1,"revision":"volce-001","providers":[{"id":"volceapi","transport":"volce-chat","credential_ref":"local-volceapi","models":[{"id":"glm-5.3-flash"}]}]}

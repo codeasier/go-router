@@ -44,7 +44,7 @@ func embeddingMode(f *flag.FlagSet) (bool, error) {
 			}
 		} else {
 			switch v.Name {
-			case "generic-chat-provider", "generic-chat-base-url", "generic-chat-models", "generic-chat-journal", "volce-chat-models", "chat-model-alias":
+			case "generic-chat-provider", "generic-chat-base-url", "generic-chat-models", "generic-chat-journal", "volce-chat-models", "chat-model-alias", "generic-chat-protocol", "chat-max-in-flight":
 				if v.Value.String() == "" {
 					invalid = true
 				}
@@ -65,6 +65,7 @@ type embeddingChatFlags struct {
 	headersJSON                     *string
 	volceModels                     string
 	aliases                         []singlepilot.ChatAlias
+	settings                        providerChatSettings
 }
 
 func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags) (*server.Server, func(), error) {
@@ -117,7 +118,7 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags
 			cleanup()
 			return nil, nil, errors.New("Chat and Embeddings require separate journals")
 		}
-		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, chat.volceModels, "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil, false, chat.aliases...)
+		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, chat.volceModels, "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil, false, chat.settings, chat.aliases...)
 		if err != nil {
 			cleanup()
 			return nil, nil, err
@@ -153,6 +154,8 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags
 		}
 		slices.SortFunc(models, func(a, b publicModel) int { return strings.Compare(a.ID, b.ID) })
 		mux.Handle("POST /v1/chat/completions", routes)
+		mux.Handle("POST /v1/responses", routes)
+		mux.Handle("POST /v1/messages", routes)
 	}
 	respond := func(value any) http.HandlerFunc {
 		return func(w http.ResponseWriter, _ *http.Request) {

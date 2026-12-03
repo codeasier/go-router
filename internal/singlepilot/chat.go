@@ -53,9 +53,11 @@ func New(provider string, names []string, baseURL, key string, log journal) (htt
 // ChatOptions is an explicit operator snapshot. A nil value leaves its
 // feature disabled; present-but-empty configuration is not a fallback.
 type ChatOptions struct {
-	StrictProxy  *string
-	HeadersJSON  *string
-	ModelAliases []ChatAlias
+	StrictProxy      *string
+	HeadersJSON      *string
+	ModelAliases     []ChatAlias
+	UpstreamProtocol string
+	MaxInFlight      int
 }
 
 func (ChatOptions) String() string   { return "generic Chat options (redacted)" }
@@ -64,7 +66,7 @@ func (ChatOptions) GoString() string { return "generic Chat options (redacted)" 
 // NewConfigured selects headers and transport for the same fixed Chat
 // connection. No request, model or client header may modify these options.
 func NewConfigured(provider string, names []string, baseURL, key string, log journal, options ChatOptions) (Routes, error) {
-	c, err := GenericConfigured(provider, names, baseURL, key, options.HeadersJSON)
+	c, err := GenericWithProtocol(provider, names, baseURL, key, options.UpstreamProtocol, options.HeadersJSON)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +80,11 @@ func NewConfigured(provider string, names []string, baseURL, key string, log jou
 	} else {
 		transport = chatTransport()
 	}
-	return connectionRoutesWithAliases(log, transport, 30*time.Second, options.ModelAliases, c)
+	slots, err := admissionSlots(options.MaxInFlight)
+	if err != nil {
+		return nil, err
+	}
+	return connectionRoutesWithSlots(log, transport, 30*time.Second, options.ModelAliases, slots, c)
 }
 
 const (
@@ -96,6 +102,7 @@ type Connection struct {
 	aliases            []string
 	headers            map[string]string
 	baseURL, region    string
+	upstreamProtocol   string
 	prepare            func(string, *openaichat.ParsedRequest, []string) (*openaichat.Prepared, error)
 }
 
@@ -110,6 +117,17 @@ func Generic(provider string, names []string, baseURL, key string) (Connection, 
 // GenericConfigured parses an operator header snapshot belonging exclusively
 // to this fixed generic connection. Native connections cannot opt into it.
 func GenericConfigured(provider string, names []string, baseURL, key string, headersJSON *string) (Connection, error) {
+	return GenericWithProtocol(provider, names, baseURL, key, codec.Chat, headersJSON)
+}
+
+// GenericWithProtocol pins the connection's upstream independently of client input.
+func GenericWithProtocol(provider string, names []string, baseURL, key, upstream string, headersJSON *string) (Connection, error) {
+	if upstream == "" {
+		upstream = codec.Chat
+	}
+	if upstream != codec.Chat && upstream != codec.Responses {
+		return Connection{}, errors.New("generic upstream protocol must be chat or responses")
+	}
 	var headers map[string]string
 	if headersJSON != nil {
 		var err error
@@ -126,7 +144,7 @@ func GenericConfigured(provider string, names []string, baseURL, key string, hea
 	if err != nil {
 		return Connection{}, err
 	}
-	return Connection{id: provider, key: key, models: append([]string(nil), names...), headers: headers, baseURL: strings.TrimSuffix(baseURL, "/"), prepare: adapter.PrepareParsed}, nil
+	return Connection{id: provider, key: key, models: append([]string(nil), names...), headers: headers, baseURL: strings.TrimSuffix(baseURL, "/"), upstreamProtocol: upstream, prepare: adapter.PrepareParsed}, nil
 }
 
 func Volce(names []string, key string) Connection {
@@ -210,6 +228,33 @@ func NewConnectionsWithAliases(log journal, aliases []ChatAlias, connections ...
 	return connectionRoutesWithAliases(log, chatTransport(), 30*time.Second, aliases, connections...)
 }
 
+type RouteOptions struct {
+	MaxInFlight  int
+	ModelAliases []ChatAlias
+}
+
+// NewConnectionsWithOptions shares one admission bound across all selected routes.
+func NewConnectionsWithOptions(log journal, options RouteOptions, connections ...Connection) (Routes, error) {
+	slots, err := admissionSlots(options.MaxInFlight)
+	if err != nil {
+		return nil, err
+	}
+	return connectionRoutesWithSlots(log, chatTransport(), 30*time.Second, options.ModelAliases, slots, connections...)
+}
+
+const DefaultMaxInFlight = 16
+const MaxInFlightLimit = 16384
+
+func admissionSlots(limit int) (chan struct{}, error) {
+	if limit == 0 {
+		limit = DefaultMaxInFlight
+	}
+	if limit < 1 || limit > MaxInFlightLimit {
+		return nil, errors.New("invalid Chat admission limit")
+	}
+	return make(chan struct{}, limit), nil
+}
+
 func routes(provider string, names []string, baseURL, key string, log journal, transport http.RoundTripper, timeout time.Duration) (http.Handler, error) {
 	c, err := Generic(provider, names, baseURL, key)
 	if err != nil {
@@ -223,7 +268,7 @@ func connectionRoutes(log journal, transport http.RoundTripper, timeout time.Dur
 }
 
 func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeout time.Duration, definitions []ChatAlias, connections ...Connection) (Routes, error) {
-	return connectionRoutesWithSlots(log, transport, timeout, definitions, make(chan struct{}, 16), connections...)
+	return connectionRoutesWithSlots(log, transport, timeout, definitions, make(chan struct{}, DefaultMaxInFlight), connections...)
 }
 
 func connectionRoutesWithSlots(log journal, transport http.RoundTripper, timeout time.Duration, definitions []ChatAlias, slots chan struct{}, connections ...Connection) (Routes, error) {
@@ -269,7 +314,7 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 				}
 			}
 			var probe preparedChat
-			if c.openCodeConnection != "" && !openaichat.OpenCodeGoChatModel(name) {
+			if c.upstreamProtocol == codec.Responses || c.openCodeConnection != "" && !openaichat.OpenCodeGoChatModel(name) {
 				raw, _ := json.Marshal(map[string]any{"model": "startup", "messages": []any{map[string]string{"role": "user", "content": "startup"}}, "stream": false})
 				input, _ := openaichat.ParseClientRequest(raw)
 				probe, _, err = c.prepareProtocol(context.Background(), name, codec.Chat, raw, input, http.Header{"Accept": {"application/json"}, "X-Session-Id": {"startup"}}, resolver)
@@ -395,7 +440,7 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 				return
 			}
 			request, err = openaichat.PrepareXAIResponses(model.Name, input, r.Header.Values("Accept"))
-		} else if native || connection.openCodeConnection != "" && !openaichat.OpenCodeGoChatModel(model.Name) {
+		} else if native || connection.upstreamProtocol == codec.Responses || connection.openCodeConnection != "" && !openaichat.OpenCodeGoChatModel(model.Name) {
 			request, target, err = connection.prepareProtocol(ctx, model.Name, protocol, body, input, r.Header, resolver)
 		} else {
 			request, err = connection.prepareChat(model.Name, input, r.Header, resolver)
@@ -461,7 +506,7 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 			}
 			return nil
 		})
-		if err != nil && started && (managedVolce != nil || converted) {
+		if err != nil && started && (managedVolce != nil || converted || connection.upstreamProtocol == codec.Responses) {
 			// Never report a partial native stream as a clean HTTP completion.
 			panic(http.ErrAbortHandler)
 		}

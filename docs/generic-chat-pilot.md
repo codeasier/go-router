@@ -13,9 +13,37 @@ go-router -addr 127.0.0.1:20128 -generic-chat-provider custom \
   -generic-chat-journal "$HOME/go-router-chat-journal"
 ```
 
-The base path is used as written, with `/chat/completions` appended; include `/v1` if required. Do not put a credential in the URL or model IDs. Provider names and qualified model IDs must satisfy the dispatch journal ID rules; for example, `@` is not supported. Invalid configured routes prevent startup rather than making a listed model fail on dispatch. The inbound model ID is `custom/example-model` and the upstream model ID is `example-model`. This mode is separate from synthetic, reloadable node configuration, and the management listener. `/readyz` reports local readiness, not an upstream credential or availability probe.
+The base path is used as written; include `/v1` if required. The default
+`-generic-chat-protocol chat` appends `/chat/completions`. Select
+`-generic-chat-protocol responses` to append `/responses` instead. The choice
+belongs to this connection, independently of the client's Chat, Responses or
+Messages endpoint. The other client formats are converted to the chosen upstream
+before recording its actual body digest. An error never changes that selection.
+Explicit empty, `auto`, `messages` or unknown values reject startup. Native
+providers retain their own endpoint rules. Do not put a credential in the URL or
+model IDs. Provider names and qualified model IDs must satisfy the dispatch
+journal ID rules; for example, `@` is not supported. Invalid configured routes
+prevent startup rather than making a listed model fail on dispatch. The inbound
+model ID is `custom/example-model` and the upstream model ID is `example-model`.
+This mode is separate from synthetic, reloadable node configuration, and the
+management listener. `/readyz` reports local readiness, not an upstream credential
+or availability probe.
 
-The dispatch journal is required: its intent is persisted before forwarding a request. A recorded intent without a complete application result does not prove successful upstream execution. A failed or interrupted stream is not automatically retried. An upstream 429 returns a sanitized JSON 429 before any stream begins, without forwarding the provider error body or retry headers. A full journal refuses new dispatch; this pilot does not rotate or delete records.
+The dispatch journal is required: its intent is persisted before forwarding a request. A recorded intent without a complete application result does not prove successful upstream execution. A failed or interrupted stream is not automatically retried. An upstream 429 returns a sanitized JSON 429 before any stream begins, without forwarding the provider error body or retry headers. A full journal refuses new dispatch. [Retained, sealed segments](../internal/attemptlog/README.md) extend the journal beyond one file without deleting receipts or weakening duplicate rejection.
+
+## Request admission
+
+`-chat-max-in-flight` selects a shared admission bound of 1-16,384 requests for
+the configured generic/native provider routes. The default remains 16. It also
+applies to managed VolceAPI and stays shared across configuration generations;
+changing a model snapshot does not grant more slots. It does not change the
+separate Codex, Embeddings or synthetic executors' admission policies. Explicit
+zero, out-of-range values or use without a supported Chat serving mode reject
+startup. Overload returns 503 before recording intent or contacting an upstream.
+
+Selecting 1,024 or more slots permits concurrency testing; it is not evidence
+that the G3 latency, throughput, memory or soak targets have been met. The strict
+CONNECT proxy separately retains its 16-connection transport bound.
 
 For a **single listener serving both generic Chat and custom Embeddings**, see
 [the combined startup examples](custom-embeddings.md). Native VolceAPI Chat

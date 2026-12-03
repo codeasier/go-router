@@ -35,9 +35,10 @@ func PrepareProviderConverted(ctx context.Context, options protocol.Options, end
 	accept := strings.Join(headers.Values("Accept"), ",")
 	acceptJSON := strings.Contains(accept, "application/json")
 	acceptSSE := strings.Contains(accept, "text/event-stream")
-	clientStreaming := options.Stream || acceptSSE
+	clientStreaming := options.Stream
 	if input.stream == nil {
 		options.Stream = !acceptJSON || acceptSSE
+		clientStreaming = acceptSSE
 	}
 	codec, body, err := protocol.Prepare(ctx, options, raw)
 	if err != nil || len(body) > maxRequest {

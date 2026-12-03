@@ -26,20 +26,30 @@ func openOwnedFile(dir string, create bool) (*os.File, *os.File, error) {
 		_ = d.Close()
 		return nil, nil, ErrUnavailable
 	}
-	flags := os.O_RDWR | os.O_APPEND | syscall.O_NOFOLLOW | syscall.O_NONBLOCK
-	if create {
-		flags |= os.O_CREATE | os.O_EXCL
-	}
-	f, err := os.OpenFile(filepath.Join(dir, filename), flags, 0600)
-	if err != nil {
-		_ = d.Close()
-		return nil, nil, ErrUnavailable
-	}
-	st, err = f.Stat()
-	if err != nil || !st.Mode().IsRegular() || !privateOwned(st) || st.Sys().(*syscall.Stat_t).Nlink != 1 || syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
-		_ = f.Close()
+	f, err := openSegmentFile(d, filename, create)
+	if err != nil || syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
+		if f != nil {
+			_ = f.Close()
+		}
 		_ = d.Close()
 		return nil, nil, ErrUnavailable
 	}
 	return d, f, nil
+}
+
+func openSegmentFile(dir *os.File, name string, create bool) (*os.File, error) {
+	flags := os.O_RDWR | os.O_APPEND | syscall.O_NOFOLLOW | syscall.O_NONBLOCK
+	if create {
+		flags |= os.O_CREATE | os.O_EXCL
+	}
+	f, err := os.OpenFile(filepath.Join(dir.Name(), name), flags, 0600)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() || !privateOwned(st) || st.Sys().(*syscall.Stat_t).Nlink != 1 {
+		_ = f.Close()
+		return nil, ErrUnavailable
+	}
+	return f, nil
 }
