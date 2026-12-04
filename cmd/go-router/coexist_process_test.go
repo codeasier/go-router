@@ -66,7 +66,7 @@ func testGenericChatAndEmbeddings(t *testing.T, bin string) {
 			// Inspect the journal independently while the upstream is handling
 			// the attempt, before it produces any kind of response.
 			data, err := os.ReadFile(filepath.Join(dir, "dispatch-intents.v1"))
-			lines := bytes.Split(bytes.TrimSpace(data), []byte("\n"))
+			lines := journalIntentLines(t, data)
 			if err != nil || len(lines) != int(n)+1 {
 				t.Errorf("%s: missing/extra durable intent", op)
 			} else {

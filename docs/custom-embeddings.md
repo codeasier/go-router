@@ -125,6 +125,7 @@ catalog without making a provider request. A separate test-only build
 maps just the fixed Chat authority to an isolated loopback TLS origin;
 the composed handlers exercise independent TLS origins and journals,
 JSON/SSE, cross-operation model rejection, and error/cancellation isolation.
-This is not a live supplier run, a multi-model pool, media
-support or durable usage settlement. See the
+The shared [dispatcher](../internal/dispatcher/README.md) now persists final
+execution facts and validated usage when available. This is not a live supplier
+run, a multi-model pool, media support or account/billing settlement. See the
 [handler contract](../internal/embeddingflight/README.md).

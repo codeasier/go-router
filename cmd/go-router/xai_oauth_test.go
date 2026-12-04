@@ -231,16 +231,16 @@ func startupPriorityIntents(t *testing.T, dir string, selected oauthconnection.K
 	if err != nil {
 		t.Fatal(err)
 	}
-	head, raw, ok := bytes.Cut(b, []byte("\n"))
+	head, _, ok := bytes.Cut(b, []byte("\n"))
 	if !ok || string(head) != "go-router/dispatch-intents/v1" {
 		t.Fatal("journal header changed")
 	}
-	rows := bytes.Split(raw, []byte("\n"))
-	if len(rows) != want+1 || len(rows[len(rows)-1]) != 0 {
+	rows := journalIntentLines(t, b)[1:]
+	if len(rows) != want {
 		t.Fatalf("wrong number of durable intents, expected %d", want)
 	}
 	seen := map[string]bool{}
-	for _, row := range rows[:want] {
+	for _, row := range rows {
 		_, b, ok := bytes.Cut(row, []byte("\t"))
 		var r attemptlog.Record
 		if !ok || json.Unmarshal(b, &r) != nil {

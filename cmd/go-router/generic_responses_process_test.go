@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,6 +20,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/codeasier/go-router/internal/attemptlog"
 )
 
 func TestGenericResponsesStockExecutable(t *testing.T) {
@@ -57,8 +60,18 @@ func TestGenericResponsesStockExecutable(t *testing.T) {
 			return
 		}
 		data, err := os.ReadFile(filepath.Join(journal, "dispatch-intents.v1"))
-		if err != nil || bytes.Count(data, []byte("\n")) < int(n)+1 || bytes.Contains(data, []byte(key)) {
+		if err != nil || len(journalIntentLines(t, data)) < int(n)+1 || bytes.Contains(data, []byte(key)) {
 			t.Error("request reached upstream without its durable intent")
+		}
+		if bytes.Contains(body, []byte("reject-fixture")) {
+			w.WriteHeader(429)
+			io.WriteString(w, `{"error":"private diagnostic"}`)
+			return
+		}
+		if bytes.Contains(body, []byte("truncated-fixture")) {
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, `{"object":"response"`)
+			return
 		}
 		if bytes.Contains(body, []byte("hold-fixture")) {
 			w.Header().Set("Content-Type", "text/event-stream")
@@ -136,6 +149,17 @@ func TestGenericResponsesStockExecutable(t *testing.T) {
 			}
 		}
 	}
+	for _, failure := range []struct {
+		input  string
+		status int
+	}{{"reject-fixture", 429}, {"truncated-fixture", 502}} {
+		resp := request(t.Context(), "/v1/responses", fmt.Sprintf(`{"model":"custom/fixture","stream":false,"input":%q}`, failure.input))
+		_, _ = io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != failure.status {
+			t.Fatal("incorrect failure response", resp.StatusCode)
+		}
+	}
 	var bodies []io.ReadCloser
 	var cancels []context.CancelFunc
 	defer func() {
@@ -200,7 +224,43 @@ func TestGenericResponsesStockExecutable(t *testing.T) {
 	}
 	stop()
 	data, err := os.ReadFile(filepath.Join(journal, "dispatch-intents.v1"))
-	if err != nil || bytes.Count(data, []byte("\n")) != limit+7 || calls.Load() != int32(limit+6) || bytes.Contains(data, []byte(key)) {
+	if err != nil || len(journalIntentLines(t, data)) != limit+9 || bytes.Count(data, []byte("\n")) != 2*(limit+8)+1 || calls.Load() != int32(limit+8) || bytes.Contains(data, []byte(key)) {
 		t.Fatal("wrong intent/dispatch count or credential in journal")
+	}
+	recovered, err := attemptlog.Open(journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer recovered.Close()
+	counts := map[attemptlog.Execution]int{}
+	for _, row := range journalIntentLines(t, data)[1:] {
+		_, raw, _ := bytes.Cut(row, []byte("\t"))
+		var in attemptlog.Record
+		if json.Unmarshal(raw, &in) != nil {
+			t.Fatal("invalid intent")
+		}
+		final, found, err := recovered.Lookup(in.Intent.AttemptID)
+		if err != nil || !found || final.Outcome == nil || final.Intent != in.Intent {
+			t.Fatal("missing recovered outcome", err)
+		}
+		counts[final.Execution()]++
+		if final.Execution() == attemptlog.Executed && (!final.Outcome.Complete || final.Outcome.Usage == nil || final.Outcome.Usage.InputTokens == nil || *final.Outcome.Usage.InputTokens != 2) {
+			t.Fatal("lost validated completion/usage")
+		}
+		if final.Execution() == attemptlog.Unknown && (final.Outcome.Complete || final.Outcome.Usage != nil) {
+			t.Fatal("invented outcome after interruption or rejection")
+		}
+		if err := recovered.RecordIntent(in.Intent); !errors.Is(err, attemptlog.ErrDuplicate) {
+			t.Fatal("recovered intent authorized a replay")
+		}
+	}
+	if counts[attemptlog.Executed] != 6 || counts[attemptlog.Unknown] != limit+2 {
+		t.Fatal("wrong durable outcome counts", counts)
+	}
+	recovered.Close()
+	_, stopRestarted := startVolceCoexist(t, bin, args, env)
+	stopRestarted()
+	if calls.Load() != int32(limit+8) {
+		t.Fatal("restart replayed a stored attempt")
 	}
 }

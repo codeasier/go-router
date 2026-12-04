@@ -1,7 +1,7 @@
 // Package attemptlog records dispatch intent before an inference transport is
 // called. It is a bounded, single-node M1 primitive, not a retry queue. A
 // recovered intent is ambiguous: it proves neither transmission nor execution.
-// Sealed segments are retained; there is no automatic replay, pruning or settlement.
+// Sealed segments are retained; there is no automatic replay or pruning.
 package attemptlog
 
 import (
@@ -80,11 +80,12 @@ type Intent struct {
 	BodyDigest   [sha256.Size]byte `json:"body_digest"`
 }
 
-// Record has no execution result. Until settlement exists, the only safe
-// interpretation of a recorded attempt without other evidence is UNKNOWN.
+// Record is an intent or a final observation bound to that intent. Legacy intent
+// bytes are unchanged; readers without outcome support reject new records.
 type Record struct {
-	Intent    Intent `json:"intent"`
-	UnixMilli int64  `json:"unix_milli"`
+	Intent    Intent   `json:"intent"`
+	UnixMilli int64    `json:"unix_milli"`
+	Outcome   *Outcome `json:"outcome,omitempty"`
 }
 
 type syncWriter interface {
@@ -112,15 +113,17 @@ type Journal struct {
 }
 
 type pendingIntent struct {
-	intent Intent
-	done   chan error
-	err    error
+	intent  Intent
+	outcome *Outcome
+	done    chan error
+	err     error
 }
 
 type recordLocation struct {
 	offset  int64
 	length  int
 	segment int
+	final   bool
 }
 
 // Create exclusively initializes the fixed journal filename in an existing
@@ -309,10 +312,17 @@ func (j *Journal) recover() (bool, error) {
 		if !valid {
 			return false, ErrCorrupt
 		}
-		if _, found := j.seen[r.Intent.AttemptID]; found {
+		previous, found := j.seen[r.Intent.AttemptID]
+		if r.Outcome == nil && found || r.Outcome != nil && (!found || previous.final) {
 			return false, ErrCorrupt
 		}
-		j.seen[r.Intent.AttemptID] = recordLocation{offset: j.size, length: len(line), segment: j.segment}
+		if r.Outcome != nil {
+			original, err := j.readRecord(r.Intent.AttemptID, previous)
+			if err != nil || original.Intent != r.Intent || r.UnixMilli < original.UnixMilli {
+				return false, ErrCorrupt
+			}
+		}
+		j.seen[r.Intent.AttemptID] = recordLocation{offset: j.size, length: len(line), segment: j.segment, final: r.Outcome != nil}
 		j.size += int64(len(line))
 	}
 	return sealed, nil
@@ -320,7 +330,7 @@ func (j *Journal) recover() (bool, error) {
 
 func decodeRecord(line []byte) (Record, bool) {
 	var r Record
-	if len(line) < 66 || line[64] != '\t' || line[len(line)-1] != '\n' || json.Unmarshal(line[65:len(line)-1], &r) != nil || !r.Intent.valid() || r.UnixMilli <= 0 {
+	if len(line) < 66 || line[64] != '\t' || line[len(line)-1] != '\n' || json.Unmarshal(line[65:len(line)-1], &r) != nil || !r.Intent.valid() || r.UnixMilli <= 0 || r.Outcome != nil && !r.Outcome.valid() {
 		return r, false
 	}
 	// Canonical bytes also reject unknown/duplicate fields and torn records.
@@ -368,7 +378,10 @@ func writeSync(w syncWriter, line []byte) bool {
 // to proceed to transport once. After any ambiguous write or sync the handle
 // fails closed; opening the file again recovers records without resending.
 func (j *Journal) RecordIntent(in Intent) error {
-	pending := &pendingIntent{intent: in, done: make(chan error, 1)}
+	return j.enqueue(&pendingIntent{intent: in, done: make(chan error, 1)})
+}
+
+func (j *Journal) enqueue(pending *pendingIntent) error {
 	j.queueMu.Lock()
 	if j.closing || j.queue == nil {
 		j.queueMu.Unlock()
@@ -427,7 +440,7 @@ func (j *Journal) commitBatch(batch []*pendingIntent) {
 		if buffer.Len() == 0 {
 			return
 		}
-		if !writeSync(j.writer, buffer.Bytes()) {
+		if j.failed || !writeSync(j.writer, buffer.Bytes()) {
 			j.failed = true
 			for _, item := range staged {
 				item.pending.err = ErrUnavailable
@@ -447,15 +460,35 @@ func (j *Journal) commitBatch(batch []*pendingIntent) {
 			pending.err = ErrUnavailable
 			continue
 		}
-		if !in.valid() {
+		if pending.outcome == nil && !in.valid() || pending.outcome != nil && (!validID(in.AttemptID) || !pending.outcome.valid()) {
 			pending.err = ErrInvalid
+			if pending.outcome != nil {
+				j.failed = true
+			}
 			continue
 		}
-		if _, found := j.seen[in.AttemptID]; found || duplicates[in.AttemptID] {
+		previous, found := j.seen[in.AttemptID]
+		if pending.outcome == nil && found || previous.final || duplicates[in.AttemptID] {
 			pending.err = ErrDuplicate
 			continue
 		}
-		r := Record{Intent: in, UnixMilli: time.Now().UnixMilli()}
+		r := Record{Intent: in, UnixMilli: time.Now().UnixMilli(), Outcome: pending.outcome}
+		if pending.outcome != nil {
+			if !found {
+				pending.err = ErrInvalid
+				j.failed = true
+				continue
+			}
+			original, err := j.readRecord(in.AttemptID, previous)
+			if err != nil {
+				pending.err = err
+				continue
+			}
+			r.Intent = original.Intent
+			if r.UnixMilli < original.UnixMilli {
+				r.UnixMilli = original.UnixMilli
+			}
+		}
 		if r.UnixMilli <= 0 {
 			pending.err = ErrUnavailable
 			continue
@@ -469,11 +502,14 @@ func (j *Journal) commitBatch(batch []*pendingIntent) {
 			}
 			if err := j.rotate(); err != nil {
 				pending.err = err
+				if pending.outcome != nil {
+					j.failed = true
+				}
 				continue
 			}
 		}
 		duplicates[in.AttemptID] = true
-		staged = append(staged, stagedIntent{pending: pending, location: recordLocation{offset: j.size + int64(buffer.Len()), length: len(line), segment: j.segment}})
+		staged = append(staged, stagedIntent{pending: pending, location: recordLocation{offset: j.size + int64(buffer.Len()), length: len(line), segment: j.segment, final: pending.outcome != nil}})
 		buffer.Write(line)
 	}
 	flush()
@@ -490,6 +526,12 @@ func (j *Journal) Lookup(id string) (Record, bool, error) {
 	if !ok {
 		return Record{}, false, nil
 	}
+	r, err := j.readRecord(id, location)
+	return r, err == nil, err
+}
+
+// Caller holds mu (or is recovering before publishing the journal).
+func (j *Journal) readRecord(id string, location recordLocation) (Record, error) {
 	f := j.file
 	if location.segment != j.segment {
 		if location.segment == 0 {
@@ -499,7 +541,7 @@ func (j *Journal) Lookup(id string) (Record, bool, error) {
 			f, err = openSegmentFile(j.dir, segmentName(location.segment), false)
 			if err != nil {
 				j.failed = true
-				return Record{}, false, err
+				return Record{}, err
 			}
 			defer f.Close()
 		}
@@ -507,14 +549,14 @@ func (j *Journal) Lookup(id string) (Record, bool, error) {
 	line := make([]byte, location.length)
 	if _, err := f.ReadAt(line, location.offset); err != nil {
 		j.failed = true
-		return Record{}, false, ErrUnavailable
+		return Record{}, ErrUnavailable
 	}
 	r, valid := decodeRecord(line)
 	if !valid || r.Intent.AttemptID != id {
 		j.failed = true
-		return Record{}, false, ErrCorrupt
+		return Record{}, ErrCorrupt
 	}
-	return r, true, nil
+	return r, nil
 }
 
 func (j *Journal) Close() error {

@@ -18,6 +18,7 @@ import (
 	"github.com/codeasier/go-router/internal/codexauth"
 	"github.com/codeasier/go-router/internal/codeximage"
 	"github.com/codeasier/go-router/internal/codexwire"
+	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/oauthconnection"
 )
 
@@ -81,7 +82,7 @@ func (b *Bridge) DispatchUpstream(ctx context.Context, attemptID string, raw []b
 	return b.dispatch(ctx, attemptID, "", raw, &opts, streamReady, emit)
 }
 
-func (b *Bridge) dispatch(ctx context.Context, attemptID, sessionHint string, raw []byte, opts *codexwire.UpstreamOptions, streamReady func(), emit func(context.Context, codexwire.Event) error) (_ codexwire.Result, finalErr error) {
+func (b *Bridge) dispatch(ctx context.Context, attemptID, sessionHint string, raw []byte, opts *codexwire.UpstreamOptions, streamReady func(), emit func(context.Context, codexwire.Event) error) (final codexwire.Result, finalErr error) {
 	var zero codexwire.Result
 	if b == nil || b.manager == nil || ctx == nil {
 		return zero, ErrBinding
@@ -152,10 +153,15 @@ func (b *Bridge) dispatch(ctx context.Context, attemptID, sessionHint string, ra
 	}
 	// Before the credentialed dispatch, record the durable inference fence. Even a missing
 	// token may leave an intent; it cannot be interpreted as safe to replay.
-	err = b.journal.RecordIntent(attemptlog.Intent{RequestID: attemptID, AttemptID: attemptID, Provider: b.key.Provider, Model: b.model.Upstream, ConnectionID: b.scopeID, Operation: operation, BodyDigest: sha256.Sum256(prepared.Body)})
+	attempt, err := dispatcher.Begin(ctx, b.journal, attemptlog.Intent{RequestID: attemptID, AttemptID: attemptID, Provider: b.key.Provider, Model: b.model.Upstream, ConnectionID: b.scopeID, Operation: operation, BodyDigest: sha256.Sum256(prepared.Body)})
 	if err != nil {
 		return zero, err
 	}
+	defer func() {
+		if err := attempt.Finish(); err != nil {
+			final, finalErr = zero, errors.Join(finalErr, err)
+		}
+	}()
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
@@ -166,7 +172,7 @@ func (b *Bridge) dispatch(ctx context.Context, attemptID, sessionHint string, ra
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
-	resp, err := b.send(ctx, b.key, token, prepared)
+	resp, err := attempt.Send(func(ctx context.Context) (*http.Response, error) { return b.send(ctx, b.key, token, prepared) })
 	if err != nil || resp == nil || resp.Body == nil {
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
@@ -213,6 +219,11 @@ func (b *Bridge) dispatch(ctx context.Context, attemptID, sessionHint string, ra
 		}
 		return zero, unknown(ctx, ErrUpstream)
 	}
+	var usage *attemptlog.Usage
+	if u := result.Usage; u != nil {
+		usage = &attemptlog.Usage{InputTokens: u.Input, OutputTokens: u.Output, TotalTokens: u.Total, CachedInput: u.CachedInput, ReasoningOutput: u.ReasoningOutput}
+	}
+	attempt.Completed(usage)
 	return result, nil
 }
 

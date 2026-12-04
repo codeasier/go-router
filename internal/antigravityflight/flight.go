@@ -18,6 +18,7 @@ import (
 
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/chatwire"
+	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/protocol"
 )
 
@@ -33,10 +34,10 @@ func New(model, connection string, journal *attemptlog.Journal, exchange Exchang
 	if model != "gemini-pro-agent" || journal == nil || exchange == nil || !attemptlog.ValidRouteIDs("antigravity", model, connection) {
 		return nil, errors.New("unavailable Antigravity flight")
 	}
-	return protocol.Wrap("antigravity", model, protocol.Chat, newHandler(model, connection, journal.RecordIntent, exchange)), nil
+	return protocol.Wrap("antigravity", model, protocol.Chat, handlerWithLog(model, connection, journal, exchange)), nil
 }
 
-func newHandler(model, connection string, record func(attemptlog.Intent) error, exchange Exchange) http.Handler {
+func handlerWithLog(model, connection string, log dispatcher.Log, exchange Exchange) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/chat/completions" {
 			http.NotFound(w, r)
@@ -74,7 +75,12 @@ func newHandler(model, connection string, record func(attemptlog.Intent) error, 
 		var nonce [16]byte
 		rand.Read(nonce[:])
 		id := hex.EncodeToString(nonce[:])
-		err := record(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: "antigravity", Model: model, ConnectionID: connection, Operation: "chat", BodyDigest: sha256.Sum256(body)})
+		attempt, err := dispatcher.Begin(ctx, log, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: "antigravity", Model: model, ConnectionID: connection, Operation: "chat", BodyDigest: sha256.Sum256(body)})
+		if err != nil {
+			fail(w, http.StatusServiceUnavailable)
+			return
+		}
+		defer attempt.EndHTTP()
 		// The blocking durable write can outlive the local deadline. Do not
 		// dispatch or let a live caller receive net/http's implicit 200.
 		if r.Context().Err() != nil {
@@ -84,7 +90,7 @@ func newHandler(model, connection string, record func(attemptlog.Intent) error, 
 			fail(w, http.StatusServiceUnavailable)
 			return
 		}
-		rc, e := exchange(ctx, model, body)
+		rc, e := attempt.Exchange(func(ctx context.Context) (io.ReadCloser, error) { return exchange(ctx, model, body) })
 		if e != nil || rc == nil {
 			if rc != nil {
 				_ = rc.Close()
@@ -165,6 +171,12 @@ func newHandler(model, connection string, record func(attemptlog.Intent) error, 
 				}
 			}
 			if f.finish != "" {
+				// This is provider terminal evidence, independently of delivery.
+				var observed *attemptlog.Usage
+				if last != nil {
+					observed = &attemptlog.Usage{InputTokens: &last.Prompt, OutputTokens: &last.Completion, TotalTokens: &last.Total}
+				}
+				attempt.Completed(observed)
 				if stream {
 					if event(map[string]string{}, f.finish, last) {
 						_, _ = io.WriteString(w, "data: [DONE]\n\n")

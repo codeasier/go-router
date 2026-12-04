@@ -33,7 +33,7 @@ func ManagedVolceWithOptions(key string, log journal, options RouteOptions) (fun
 		return nil, err
 	}
 	slots, err := admissionSlots(options.MaxInFlight)
-	if err != nil || len(options.ModelAliases) != 0 {
+	if err != nil || len(options.ModelAliases) != 0 || len(options.Combos) != 0 || options.Observe != nil {
 		return nil, errors.New("invalid managed VolceAPI route options")
 	}
 	return managedVolceCompiler(key, log, chatTransport(), slots), nil

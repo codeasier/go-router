@@ -21,7 +21,8 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 type journalFunc func(attemptlog.Intent) error
 
-func (f journalFunc) RecordIntent(in attemptlog.Intent) error { return f(in) }
+func (f journalFunc) RecordIntent(in attemptlog.Intent) error        { return f(in) }
+func (f journalFunc) RecordOutcome(string, attemptlog.Outcome) error { return nil }
 
 func TestChatDispatch(t *testing.T) {
 	const completion = `{"object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"upstream"},"finish_reason":"stop"}]}`

@@ -155,7 +155,7 @@ func (p *VolceConverted) DecodeMedia(ctx context.Context, resp *http.Response, e
 		if media != "text/event-stream" {
 			return o, ErrInvalidResponse
 		}
-		err = p.decodeConvertedStream(ctx, resp.Body, emit)
+		err = p.decodeConvertedStream(ctx, resp.Body, emit, &o)
 	} else {
 		if media != "application/json" && media != "text/event-stream" {
 			return o, ErrInvalidResponse
@@ -177,6 +177,9 @@ func (p *VolceConverted) DecodeMedia(ctx context.Context, resp *http.Response, e
 		}
 		if err == nil && emit != nil {
 			err = emit("application/json", data)
+		}
+		if err == nil {
+			o.Usage = observedAggregateUsage(p.target, source, media == "text/event-stream")
 		}
 	}
 	o.Complete = err == nil
@@ -238,7 +241,7 @@ func normalizeResponsesAggregate(source []byte) ([]byte, error) {
 	return nil, ErrIncompleteSSE
 }
 
-func (p *VolceConverted) decodeConvertedStream(ctx context.Context, source io.Reader, emit func(string, []byte) error) error {
+func (p *VolceConverted) decodeConvertedStream(ctx context.Context, source io.Reader, emit func(string, []byte) error, observation *Observation) error {
 	r := bufio.NewReaderSize(source, chatwire.MaxEvent)
 	remaining, output := maxResponse, maxResponse
 	started := false
@@ -326,6 +329,7 @@ func (p *VolceConverted) decodeConvertedStream(ctx context.Context, source io.Re
 			}
 		}
 		if terminal {
+			observation.Usage = observedEventUsage(p.target, e.Data)
 			return nil
 		}
 	}

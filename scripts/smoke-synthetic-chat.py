@@ -81,7 +81,9 @@ with tempfile.TemporaryDirectory(prefix="go-router-synthetic-") as tmp:
         for line in lines:
             sha, record = line.split(b"\t", 1)
             assert hashlib.sha256(record).hexdigest().encode() == sha
-            records.append(json.loads(record)["intent"])
+            value = json.loads(record)
+            if "outcome" not in value:
+                records.append(value["intent"])
         return records
 
     def chat(model, stream=False):

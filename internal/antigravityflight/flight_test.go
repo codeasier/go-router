@@ -25,6 +25,14 @@ const first = `{"response":{"candidates":[{"content":{"role":"model","parts":[{"
 const final = `{"response":{"candidates":[{"content":{"parts":[{"text":"二"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":4,"totalTokenCount":7}}}`
 
 func sse(v string) string { return "data: " + v + "\n\n" }
+
+type intentFunc func(attemptlog.Intent) error
+
+func (f intentFunc) RecordIntent(in attemptlog.Intent) error        { return f(in) }
+func (f intentFunc) RecordOutcome(string, attemptlog.Outcome) error { return nil }
+func newHandler(model, connection string, record func(attemptlog.Intent) error, exchange Exchange) http.Handler {
+	return handlerWithLog(model, connection, intentFunc(record), exchange)
+}
 func newJournal(t *testing.T) (string, *attemptlog.Journal) {
 	t.Helper()
 	d := t.TempDir()

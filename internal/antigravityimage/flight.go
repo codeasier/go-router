@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/codeasier/go-router/internal/attemptlog"
+	"github.com/codeasier/go-router/internal/dispatcher"
 )
 
 const (
@@ -48,10 +49,10 @@ func New(connection string, journal *attemptlog.Journal, exchange Exchange, obse
 	if journal == nil || exchange == nil || !attemptlog.ValidRouteIDs("antigravity", PublicModel, connection) {
 		return nil, errors.New("invalid image flight configuration")
 	}
-	return newFlight(connection, journal.RecordIntent, exchange, observe, 45*time.Second), nil
+	return flightWithLog(connection, journal, exchange, observe, 45*time.Second), nil
 }
 
-func newFlight(connection string, record func(attemptlog.Intent) error, exchange Exchange, observe func(Receipt), timeout time.Duration) http.Handler {
+func flightWithLog(connection string, log dispatcher.Log, exchange Exchange, observe func(Receipt), timeout time.Duration) http.Handler {
 	slots := make(chan struct{}, 2)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/images/generations" || r.URL.EscapedPath() != r.URL.Path {
@@ -100,11 +101,17 @@ func newFlight(connection string, record func(attemptlog.Intent) error, exchange
 		digest.Write(body)
 		var sum [32]byte
 		copy(sum[:], digest.Sum(nil))
-		if record(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: "antigravity", Model: PublicModel, ConnectionID: connection, Operation: "image.generate", BodyDigest: sum}) != nil || ctx.Err() != nil {
+		attempt, err := dispatcher.Begin(ctx, log, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: "antigravity", Model: PublicModel, ConnectionID: connection, Operation: "image.generate", BodyDigest: sum})
+		if err != nil {
 			reject(w, 503)
 			return
 		}
-		rc, e := exchange(ctx, model, body)
+		defer attempt.EndHTTP()
+		if ctx.Err() != nil {
+			reject(w, 503)
+			return
+		}
+		rc, e := attempt.Exchange(func(ctx context.Context) (io.ReadCloser, error) { return exchange(ctx, model, body) })
 		if e != nil || rc == nil {
 			if rc != nil {
 				_ = rc.Close()
@@ -126,6 +133,7 @@ func newFlight(connection string, record func(attemptlog.Intent) error, exchange
 			reject(w, 502)
 			return
 		}
+		attempt.Completed(nil)
 		var output []byte
 		written := len(images)
 		if binary {

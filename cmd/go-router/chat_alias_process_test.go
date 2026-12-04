@@ -69,7 +69,7 @@ func TestChatModelAliasesStockExecutable(t *testing.T) {
 		digest := sha256.Sum256(b)
 		hashes <- digest
 		data, err := os.ReadFile(filepath.Join(cj, "dispatch-intents.v1"))
-		lines := bytes.Split(bytes.TrimSpace(data), []byte("\n"))
+		lines := journalIntentLines(t, data)
 		if err != nil || len(lines) != int(n)+1 {
 			t.Error("alias dispatch missing durable intent")
 		} else {
@@ -214,7 +214,7 @@ func TestChatModelAliasesStockExecutable(t *testing.T) {
 			n int32
 		}{{cj, c}, {ej, e}} {
 			b, err := os.ReadFile(filepath.Join(row.d, "dispatch-intents.v1"))
-			if err != nil || bytes.Count(b, []byte("\n")) != 1+int(row.n) || !volceMixedSanitized(b) {
+			if err != nil || len(journalIntentLines(t, b)) != 1+int(row.n) || !volceMixedSanitized(b) {
 				t.Fatal("unexpected number of lane intents")
 			}
 		}
