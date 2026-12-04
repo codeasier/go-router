@@ -9,3 +9,24 @@ Provider behavior and client protocol compatibility were reimplemented in Go.
 The Codex default-instructions text is reproduced from the pinned 9router
 source under MIT. See internal/codexcatal/default_instructions.go for the
 source revision and full license notice.
+
+Third-party dependencies
+
+The module depends on modernc.org/sqlite and its transitive modules. Each
+module keeps its own license; the versions below are the ones recorded in
+go.mod.
+
+modernc.org/sqlite v1.64.0 — BSD-3-Clause — Copyright (c) 2017 The Sqlite Authors
+modernc.org/libc v1.80.1 — BSD-3-Clause — Copyright (c) 2017 The Libc Authors
+modernc.org/mathutil v1.7.1 — BSD-3-Clause — Copyright (c) 2014 The mathutil Authors
+modernc.org/memory v1.12.1 — BSD-3-Clause — Copyright (c) 2017 The Memory Authors
+golang.org/x/sys v0.49.0 — BSD-3-Clause — Copyright 2009 The Go Authors
+github.com/google/uuid v1.6.0 — BSD-3-Clause — Copyright (c) 2009,2014 Google Inc.
+github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec — BSD-3-Clause — Copyright (c) 2012 The Go Authors
+github.com/dustin/go-humanize v1.1.0 — MIT — Copyright (c) 2005-2008 Dustin Sallings
+github.com/ncruces/go-strftime v1.1.0 — MIT — Copyright (c) 2022 Nuno Cruces
+github.com/mattn/go-isatty v0.0.24 — MIT — Copyright (c) Yasuhiro MATSUMOTO
+
+docs/benchmarks/sqlite-harness is a separate measurement module. It also
+requires github.com/mattn/go-sqlite3 (MIT, Copyright (c) Yasuhiro MATSUMOTO)
+for driver comparison only; that driver is never linked into go-router.

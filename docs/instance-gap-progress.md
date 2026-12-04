@@ -2,17 +2,21 @@
 
 This tracks the node-side batches from the issue/roadmap audit. The first batch
 was merged through [PR #84](https://github.com/codeasier/go-router/pull/84)
-at `531e33c`; the execution-facts follow-up is currently a local worktree.
-It does not declare an issue, milestone or core v1 complete. The original
-acceptance criteria in [GOALS](GOALS.md) and the [roadmap](ROADMAP.md) still apply.
+at `531e33c`; the execution-facts and routing follow-up was merged through
+[PR #86](https://github.com/codeasier/go-router/pull/86) at `a877d15`. The
+storage batch below is currently a local worktree. It does not declare an
+issue, milestone or core v1 complete. The original acceptance criteria in
+[GOALS](GOALS.md) and the [roadmap](ROADMAP.md) still apply.
 
 | Acceptance item | Implemented and verified here | Still required |
 | --- | --- | --- |
 | #6: custom Chat/Responses upstream selection | `-generic-chat-protocol chat\|responses`; fixed connection destination and credentials, all three client protocols, JSON/SSE, no protocol fallback | Remaining #6 provider/protocol acceptance and reference evidence |
 | #7: fixed 16-request admission ceiling | `-chat-max-in-flight 1..16384`, default 16; shared across routes and managed Volce generations; actual stock executable accepted 1,024 held streams and rejected the next request before dispatch | Full G3 no-TLS, same-host 9router comparison, p99, TTFB, RSS, shutdown and 10,000-stream targets |
 | #4/#7: single-file journal capacity and serial sync bottleneck | Retained sealed segments, bounded group commit, full-chain replay fencing, synced per-intent authorization, corruption/failure rejection, close/drain | Finite-capacity archival policy; prolonged crash/load validation |
-| #4: dispatcher and durable execution facts | Shared one-shot boundary across implemented handlers; immutable synced outcomes; four evidence classes; missing final recovers UNKNOWN; cancellation closes bodies; outcome failure fences new dispatch; AST bypass guard | Remote CI/merge evidence for this follow-up; billing/account settlement and extended usage coverage belong to later work |
-| #13: combos, request-scoped fallback and account priority | Immutable routing snapshot with per-connection priority and eligibility, published combos over canonical models, one receipt and one outcome per attempt, continuation only after `NOT_SENT` or a trusted refusal, no continuation after `UNKNOWN`/`EXECUTED`/429/cancellation, no continuation after client bytes, observed usage aggregation | Operator publication of combos/priorities (connection management, #16/M3); cross-flight combos over unregistered OAuth handlers; quota/health-aware scheduling; live-provider fallback evidence |
+| #4: dispatcher and durable execution facts | Shared one-shot boundary across implemented handlers; immutable synced outcomes; four evidence classes; missing final recovers UNKNOWN; cancellation closes bodies; outcome failure fences new dispatch; AST bypass guard | Merged in PR #86; billing/account settlement and extended usage coverage belong to later work |
+| #13: combos, request-scoped fallback and account priority | Immutable routing snapshot with per-connection priority and eligibility, published combos over canonical models, one receipt and one outcome per attempt, continuation only after `NOT_SENT` or a trusted refusal, no continuation after `UNKNOWN`/`EXECUTED`/429/cancellation, no continuation after client bytes, observed usage aggregation | Merged in PR #86; operator publication of combos/priorities (connection management, #16/M3); cross-flight combos over unregistered OAuth handlers; quota/health-aware scheduling; live-provider fallback evidence |
+| #14: SQLite driver, schema and migrations | `internal/store` on pure-Go `modernc.org/sqlite`; one writer with `BEGIN IMMEDIATE`, `query_only` reader pool, WAL, `synchronous=FULL`, 5s busy timeout; versioned migrations with checksums and fail-closed verification; configuration and telemetry tables; sealed-only connection secrets; append-only `dispatch_records`; driver comparison benchmark | Remote CI/merge evidence; key distribution, retention and archival policy; not wired into the gateway |
+| #15: repositories and read-only 9router import | Typed validated repositories for connections, provider nodes, aliases, combos and settings; `internal/import9r` reads a snapshot through a read-only foreign handle, refuses protected data directories without approval, maps legacy provider IDs, never copies credential material, is create-only and idempotent, supports dry run and reports conflicts, malformed rows, duplicates and skipped objects | Remote CI/merge evidence; an operator-approved dry run against a real snapshot; connection models, usage history and service keys are deliberately not imported |
 
 ## Verification
 
@@ -49,6 +53,29 @@ acceptance criteria in [GOALS](GOALS.md) and the [roadmap](ROADMAP.md) still app
   exhaustion without execution, and no fallback after a transport error, an HTTP
   429 or a cancelled mid-stream attempt, each with its own receipt and durable
   class. See the [routing contract](../internal/routing/README.md).
+- Store tests cover empty-database and version-1 upgrade migrations, idempotent
+  reruns, refusal of a newer database, an unknown step, a tampered checksum, a
+  history gap and a failed migration that rolls back completely; pragmas, pool
+  sizes, reader `query_only`, rollback, uncommitted-write isolation, concurrent
+  writers with readers, two handles on one file, foreign keys, read-only and
+  immutable opens, sealed-only connection secrets with a raw-file plaintext
+  scan, secret-shaped JSON rejection, append-only `dispatch_records` and
+  negative token counters. See the [store contract](../internal/store/README.md).
+- [SQLite driver benchmark](benchmarks/sqlite-driver.md) records the
+  modernc/mattn comparison, the CGO and cross-build verification and its
+  limits. It is storage evidence, not gateway throughput.
+- Repository tests cover create/read/update/delete for all five entities,
+  `ErrExists`/`ErrNotFound`, rollback with the transaction, and validation
+  refusals for identifiers, auth types, credential references, metadata,
+  base URLs, alias protocols, combo targets and setting values.
+- Import tests cover a full synthetic snapshot: five connections, one node, one
+  combo, two aliases and settings. They assert that no credential material
+  reaches the target database, that the source digest is unchanged, that a
+  second run is a no-op, that a dry run writes nothing, that an existing
+  operator record is reported as a conflict and not overwritten, and that
+  missing tables, incompatible columns, malformed rows, unsupported auth types
+  and duplicate identifiers are reported instead of guessed. Protected data
+  directories are refused both explicitly and through `DATA_DIR`.
 
 These are local working-tree checks, not evidence of a new remote CI run or
 deployment. No live supplier, production data or inference service is required
@@ -63,7 +90,10 @@ by these tests.
   quota/health-aware scheduling. Request-scoped fallback and fill-first account
   priority are implemented for the generic/native/xAI-OAuth Chat routes only;
   no wired provider currently supplies a trusted pre-execution refusal proof.
-- #14/#15: storage ADR, schema/migrations and complete read-only import.
+- #14/#15: storage ADR, schema, migrations, repositories and the read-only
+  import are implemented locally. An operator-approved dry run against a real
+  9router snapshot, connection-model import, usage history and service keys
+  remain open.
 - #16: general managed connections, credential references and usage summaries.
 - #2/#17/#18: ingress authentication/config completion, observability, packaging
   and full security review.

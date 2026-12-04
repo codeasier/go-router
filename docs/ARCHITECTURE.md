@@ -50,7 +50,7 @@ internal/dispatch/      wire attempts, retry classes, barriers, cancellation
 internal/stream/        SSE parsing/framing and client protocol projection
 internal/usage/         usage normalization and quality/coverage
 internal/store/         SQLite persistence and migrations
-internal/import9r/      read-only 9router import (later)
+internal/import9r/      read-only 9router import (M3.2)
 internal/observability/ logs, metrics, tracing, pprof
 internal/version/       build metadata
 ```
@@ -117,7 +117,7 @@ v1 starts with SQLite so a 9router snapshot can be imported read-only. Candidate
 - usage events and request summaries
 - dispatch/attempt records
 
-Open decision: pure-Go `modernc.org/sqlite` for a single static binary versus CGO `mattn/go-sqlite3` for speed. The choice must be benchmarked with concurrent reads/writes.
+Driver decision: pure-Go `modernc.org/sqlite` behind `internal/store`, recorded in [ADR 0004](adr/0004-sqlite-driver.md) with the concurrent read/write benchmark in [docs/benchmarks/sqlite-driver.md](benchmarks/sqlite-driver.md). The schema and migration framework are implemented; repositories, the read-only import and the admin API are still open.
 
 ## 7. Configuration
 
@@ -152,7 +152,6 @@ Open decision: pure-Go `modernc.org/sqlite` for a single static binary versus CG
 
 ## 11. Open decisions
 
-- SQLite driver and migration strategy.
 - Config format and secret provider.
 - Admin API surface and authentication.
 - Browser automation is out of the current migration scope; revisit its architecture only if a browser provider is explicitly added.
