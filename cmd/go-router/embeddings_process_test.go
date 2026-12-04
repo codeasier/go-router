@@ -115,7 +115,7 @@ func TestEmbeddingsExecutable(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(tmp, "empty-ca-dir"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	args := []string{"-embeddings-provider", "custom-embedding-demo", "-embeddings-model", "alias", "-embeddings-upstream-model", "upstream-embed", "-embeddings-connection", "emb-1", "-embeddings-base-url", up.URL + "/tenant/v1/", "-embeddings-journal", journal}
+	args := []string{"-embeddings-provider", "custom-embedding-demo", "-embeddings-model", "alias", "-embeddings-upstream-model", "upstream-embed", "-embeddings-connection", "emb-1", "-embeddings-base-url", up.URL + "/tenant/v1/", "-embeddings-journal", journal, "-allow-private-upstreams"}
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 4 * time.Second}
 	defer client.CloseIdleConnections()
 	freeAddr := func() string {

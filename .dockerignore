@@ -1,0 +1,26 @@
+# Keep the build context to what the image needs: sources, go.mod and the
+# licence texts. Nothing here may ever enter an image layer.
+.git
+.github
+.gitignore
+.worktrees
+bin
+dist
+data
+docs
+deploy
+scripts
+Makefile
+README.md
+*.test
+*.out
+coverage.out
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.db

@@ -35,7 +35,8 @@ type rtFunc func(*http.Request) (*http.Response, error)
 
 func (r rtFunc) RoundTrip(q *http.Request) (*http.Response, error) { return r(q) }
 func sample(base string) Route {
-	return Route{"custom-embedding-demo", "alias", "connection-1", "upstream-embed", base}
+	// Fixtures dial a loopback peer, so the sample route opts in explicitly.
+	return Route{Provider: "custom-embedding-demo", Model: "alias", ConnectionID: "connection-1", UpstreamModel: "upstream-embed", BaseURL: base, AllowPrivateUpstream: true}
 }
 func fixture(t *testing.T, base string, tr *http.Transport, timeout time.Duration, obs func(string, chatwire.Usage)) (*flight, *attemptlog.Journal, string) {
 	t.Helper()

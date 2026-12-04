@@ -58,8 +58,10 @@ func run() int {
 	metricsAddr := flag.String("metrics-addr", "", "optional Prometheus metrics listener (numeric loopback address:port); serves /metrics and, with -pprof, /debug/pprof")
 	pprofEnabled := flag.Bool("pprof", false, "mount /debug/pprof on -metrics-addr; disabled by default")
 	drainTimeout := flag.Duration("drain-timeout", 10*time.Second, "graceful drain deadline for in-flight responses (1s to 10m)")
+	allowPrivate := flag.Bool("allow-private-upstreams", false, "permit loopback, private, link-local, shared, reserved and multicast upstream addresses for operator-configured base URLs; development and test only")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
+	embeddings.allowPrivateUpstream = *allowPrivate
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if codex.loginRequested(flag.CommandLine) {
@@ -186,7 +188,7 @@ func run() int {
 		logger.Error("chat-max-in-flight requires provider Chat and a limit from 1 to 16384")
 		return 1
 	}
-	chatSettings := providerChatSettings{upstreamProtocol: *genericProtocol, maxInFlight: *chatMaxInFlight}
+	chatSettings := providerChatSettings{upstreamProtocol: *genericProtocol, maxInFlight: *chatMaxInFlight, allowPrivateUpstream: *allowPrivate}
 	if len(chatAliases.definitions) != 0 && !genericEnabled && !nativeChatEnabled {
 		logger.Error("Chat model aliases require explicitly configured Chat")
 		return 1
@@ -199,6 +201,10 @@ func run() int {
 	embeddingsEnabled, modeErr := embeddingMode(flag.CommandLine)
 	if modeErr != nil {
 		logger.Error("invalid Embeddings serving mode", "err", modeErr)
+		return 1
+	}
+	if *allowPrivate && !genericEnabled && !embeddingsEnabled {
+		logger.Error("allow-private-upstreams requires an operator-configured upstream base URL")
 		return 1
 	}
 	if *managedVolce {

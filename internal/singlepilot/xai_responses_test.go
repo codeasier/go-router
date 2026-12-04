@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"github.com/codeasier/go-router/internal/attemptlog"
+	"github.com/codeasier/go-router/internal/netpolicy"
 	"io"
 	"math/big"
 	"net"
@@ -249,7 +250,7 @@ func TestXAIResponsesFixedChatTLS(t *testing.T) {
 	peer.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: priv}}}
 	peer.StartTLS()
 	defer peer.Close()
-	tr := chatTransport()
+	tr := chatTransport(netpolicy.Policy{AllowPrivate: true})
 	defer tr.CloseIdleConnections()
 	tr.TLSClientConfig = &tls.Config{RootCAs: roots}
 	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {

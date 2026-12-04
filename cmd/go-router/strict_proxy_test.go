@@ -180,7 +180,7 @@ func TestGenericStrictProxyProcess(t *testing.T) {
 		l.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, binary, "-addr", addr, "-generic-chat-provider", "custom", "-generic-chat-base-url", origin.URL+"/v1", "-generic-chat-models", "one", "-generic-chat-journal", journal)
+		cmd := exec.CommandContext(ctx, binary, "-addr", addr, "-generic-chat-provider", "custom", "-generic-chat-base-url", origin.URL+"/v1", "-generic-chat-models", "one", "-generic-chat-journal", journal, "-allow-private-upstreams")
 		cmd.Env = []string{"GO_ROUTER_GENERIC_CHAT_KEY=fixture-key", "GO_ROUTER_GENERIC_CHAT_HEADERS_JSON=" + headerConfig, "GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL=" + proxyURL, "SSL_CERT_FILE=" + trustFile, "SSL_CERT_DIR=" + emptyTrustDir, "HTTPS_PROXY=" + trap.URL, "HTTP_PROXY=" + trap.URL, "NO_PROXY=*"}
 		var logs bytes.Buffer
 		cmd.Stdout = &logs

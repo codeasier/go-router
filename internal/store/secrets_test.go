@@ -21,7 +21,7 @@ func testKey() []byte {
 
 func TestSealOpenRoundTrip(t *testing.T) {
 	key := testKey()
-	plaintext := []byte("sk-live-not-a-real-secret")
+	plaintext := []byte("store-plaintext-not-a-real-secret")
 	sealed, err := Seal("k1", key, plaintext)
 	if err != nil {
 		t.Fatalf("seal: %v", err)
@@ -219,7 +219,7 @@ func TestConnectionSecretColumnsAreSealed(t *testing.T) {
 	path := filepath.Join(dir, "go-router.db")
 	s := openMigrated(t, Options{Path: path, Keyring: map[string][]byte{"k1": testKey()}})
 
-	plaintext := "sk-live-super-secret-value"
+	plaintext := "store-plaintext-super-secret-value"
 	sealed, err := s.SealSecret("k1", []byte(plaintext))
 	if err != nil {
 		t.Fatalf("seal: %v", err)

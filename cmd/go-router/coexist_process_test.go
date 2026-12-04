@@ -112,8 +112,8 @@ func testGenericChatAndEmbeddings(t *testing.T, bin string) {
 	}
 	env := []string{"SSL_CERT_FILE=" + ca, "SSL_CERT_DIR=" + tmp, "GO_ROUTER_GENERIC_CHAT_KEY=" + chatKey, "GO_ROUTER_EMBEDDINGS_KEY=" + embKey,
 		`GO_ROUTER_GENERIC_CHAT_HEADERS_JSON={"X-Tenant":"chat-only"}`, "HTTPS_PROXY=http://127.0.0.1:1"}
-	args := []string{"-generic-chat-provider", provider, "-generic-chat-models", "z-chat", "-generic-chat-base-url", cs.URL + "/chat/v1", "-generic-chat-journal", cj,
-		"-embeddings-provider", provider, "-embeddings-model", "a-embed", "-embeddings-upstream-model", "private-embed", "-embeddings-base-url", es.URL + "/emb/v1", "-embeddings-connection", "emb-node", "-embeddings-journal", ej}
+	args := []string{"-generic-chat-provider", provider, "-generic-chat-models", "z-chat", "-generic-chat-base-url", cs.URL + "/chat/v1", "-generic-chat-journal", cj, "-allow-private-upstreams",
+		"-embeddings-provider", provider, "-embeddings-model", "a-embed", "-embeddings-upstream-model", "private-embed", "-embeddings-base-url", es.URL + "/emb/v1", "-embeddings-connection", "emb-node", "-embeddings-journal", ej, "-allow-private-upstreams"}
 	negative := func(name, reason, addr string, arg, vars []string) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

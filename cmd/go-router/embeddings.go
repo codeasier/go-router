@@ -14,6 +14,7 @@ import (
 
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/embeddingflight"
+	"github.com/codeasier/go-router/internal/netpolicy"
 	"github.com/codeasier/go-router/internal/server"
 	"github.com/codeasier/go-router/internal/singlepilot"
 )
@@ -21,6 +22,9 @@ import (
 type embeddingOptions struct {
 	route   embeddingflight.Route
 	journal string
+	// allowPrivateUpstream permits a non-public upstream destination. It is a
+	// development and test switch, never a default.
+	allowPrivateUpstream bool
 }
 
 func (o *embeddingOptions) flags(f *flag.FlagSet) {
@@ -44,7 +48,7 @@ func embeddingMode(f *flag.FlagSet) (bool, error) {
 			}
 		} else {
 			switch v.Name {
-			case "generic-chat-provider", "generic-chat-base-url", "generic-chat-models", "generic-chat-journal", "volce-chat-models", "chat-model-alias", "generic-chat-protocol", "chat-max-in-flight":
+			case "generic-chat-provider", "generic-chat-base-url", "generic-chat-models", "generic-chat-journal", "volce-chat-models", "chat-model-alias", "generic-chat-protocol", "chat-max-in-flight", "allow-private-upstreams":
 				if v.Value.String() == "" {
 					invalid = true
 				}
@@ -83,15 +87,22 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags
 	if o.route.UpstreamModel == "" {
 		o.route.UpstreamModel = o.route.Model
 	}
+	// The endpoint is operator-supplied: refuse a non-public destination before
+	// the journal is opened, and enforce the same policy again at dial time so
+	// a name cannot be rebound to an internal address afterwards.
+	policy := netpolicy.Policy{AllowPrivate: o.allowPrivateUpstream}
+	if err := policy.CheckBaseURL(o.route.BaseURL); err != nil {
+		return nil, nil, err
+	}
+	o.route.AllowPrivateUpstream = o.allowPrivateUpstream
 	// The handler pins the HTTPS destination and never follows redirects.
 	// Explicit transport: do not inherit proxies, replay POSTs, or decompress
 	// unbounded responses. TLS uses normal hostname and system trust checking.
-	tr := &http.Transport{
-		DialContext:        (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
+	tr := policy.Apply(&http.Transport{
 		DisableCompression: true, DisableKeepAlives: true, MaxConnsPerHost: 16,
 		TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 10 * time.Second,
 		MaxResponseHeaderBytes: 32 << 10,
-	}
+	}, &net.Dialer{Timeout: 5 * time.Second})
 	j, err := attemptlog.OpenWithOptions(o.journal, obs.journalOptions())
 	if err != nil {
 		return nil, nil, err

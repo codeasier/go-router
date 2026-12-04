@@ -114,13 +114,20 @@ by these tests.
 - #16: the minimal admin API is implemented locally as an opt-in, loopback-only
   listener surface and is not deployed. Provider-node and other configuration
   writes, secret rotation, key distribution and retention policy remain open.
-- #17: observability and operations are implemented locally and not deployed:
-  a dependency-free Prometheus exposition on an opt-in loopback metrics listener
-  (`-metrics-addr`, optional `-pprof`), locally allocated request IDs with
-  structured access and attempt logs, a liveness/readiness split where readiness
-  follows the published provider configuration and a drain that gates new work
-  without truncating in-flight responses. Ingress authentication (#2), packaging
-  and the full security review (#18) remain open.
+- #17: observability and operations were merged in PR #89: a dependency-free
+  Prometheus exposition on an opt-in loopback metrics listener (`-metrics-addr`,
+  optional `-pprof`), locally allocated request IDs with structured access and
+  attempt logs, a liveness/readiness split where readiness follows the published
+  provider configuration and a drain that gates new work without truncating
+  in-flight responses. Not deployed.
+- #18: packaging and the security review are implemented in this branch and not
+  deployed: a distroless non-root image with a read-only root filesystem and an
+  unprivileged container smoke, a hardened systemd example, an outbound
+  destination policy for operator-supplied upstreams (`internal/netpolicy`,
+  ADR 0007) with configuration-time and dial-time enforcement, a working-tree
+  and full-history credential guard, and a signed-off checklist in
+  `docs/security/SECURITY-CHECKLIST.md`. Ingress authentication (#2) remains
+  open; image signing, SBOM and the release pipeline are M5 work.
 - #7/#24/#25/#26: formal performance, full parity, soak and staged cutover/rollback.
 - Fleet pilot: authenticated cross-host identity, controller publication,
   partial apply/reconciliation, ingress drain and usage/quota aggregation.

@@ -151,6 +151,16 @@ Driver decision: pure-Go `modernc.org/sqlite` behind `internal/store`, recorded 
 - systemd unit example.
 - Configuration and data directories are explicit; no writes to the 9router production data directory.
 
+Implemented in `Dockerfile` (distroless `nonroot`, no shell, read-only root filesystem), `deploy/systemd/` and `docs/deployment.md`. The image's only writable path is the dispatch journal directory, which must be owner-only and owned by the runtime UID. Secrets are supplied at run time through the environment; no build argument carries one. `scripts/smoke-container.py` proves an unprivileged, read-only, drained run end to end and runs in CI.
+
+## 10.1 Outbound destinations
+
+- An operator-supplied upstream URL is a destination decision, not only a syntax check.
+- `internal/netpolicy` refuses loopback, private, link-local, carrier-grade NAT, multicast and reserved destinations by default, before a journal or listener is opened.
+- The transport resolves the host itself and connects only to an address the policy checked, so a name cannot be rebound to an internal address after configuration.
+- Redirects are never followed on an inference path; a strict proxy never falls back to a direct connection.
+- `-allow-private-upstreams` permits internal destinations for local development and tests only. See [ADR 0007](adr/0007-outbound-destination-policy.md).
+
 ## 11. Open decisions
 
 - Config format and secret provider.

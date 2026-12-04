@@ -11,9 +11,10 @@ The intended dispatcher integration is:
    request handling. The adapter validates the syntax and appends
    `/chat/completions`. For example, `https://host.invalid/api/v1` uses
    `/api/v1/chat/completions`. No URL, credential or header from the client
-   selects an endpoint. URL syntax validation is **not** network approval; the
-   future dispatcher must still enforce destination rules and DNS/address/TLS
-   handling.
+   selects an endpoint. URL syntax validation is **not** network approval:
+   `internal/netpolicy` enforces the destination rules at configuration time and
+   again at dial time, including DNS/address handling, and the transport keeps
+   normal TLS verification. See [ADR 0007](adr/0007-outbound-destination-policy.md).
 2. Prepare bounded JSON with the catalog's upstream model name. All other
    fields, including tools, multimodal inputs and provider extensions, remain
    JSON values. Select one connection-bound Bearer separately and build the

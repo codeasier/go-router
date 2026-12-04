@@ -1,0 +1,62 @@
+[Unit]
+Description=go-router inference node
+Documentation=file:///usr/share/doc/go-router/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=go-router
+Group=go-router
+# Names only; see go-router.env.example. Never commit a value.
+EnvironmentFile=/etc/go-router/go-router.env
+# Add the serving-mode flags here. A provider or synthetic mode requires a
+# numeric loopback -addr; keep it loopback unless a reviewed front end
+# terminates traffic for you.
+ExecStart=/usr/local/bin/go-router -addr 127.0.0.1:20128
+# SIGHUP reloads -config on Unix.
+ExecReload=/bin/kill -HUP $MAINPID
+KillSignal=SIGTERM
+# The node drains in-flight responses for -drain-timeout (10s by default) and
+# then exits. Keep this above the drain deadline plus a small margin.
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=2s
+
+# /var/lib/go-router, owned by the service user with mode 0700. The dispatch
+# journal requires an owner-only directory owned by the effective UID.
+StateDirectory=go-router
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/go-router
+
+# Hardening: no privileges, no writes outside the state directory and no view
+# of the rest of the host.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0077
+ReadWritePaths=/var/lib/go-router
+ReadOnlyPaths=/etc/go-router
+
+[Install]
+WantedBy=multi-user.target

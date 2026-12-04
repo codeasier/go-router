@@ -25,6 +25,7 @@ import (
 	"github.com/codeasier/go-router/internal/chatwire"
 	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/embeddingwire"
+	"github.com/codeasier/go-router/internal/netpolicy"
 	"github.com/codeasier/go-router/internal/observability"
 )
 
@@ -33,6 +34,10 @@ import (
 type Route struct {
 	Provider, Model, ConnectionID string
 	UpstreamModel, BaseURL        string
+	// AllowPrivateUpstream permits a loopback, private, link-local, shared,
+	// reserved or multicast upstream. It exists for local development and
+	// tests; the default refuses every non-public destination.
+	AllowPrivateUpstream bool
 }
 
 type flight struct {
@@ -89,6 +94,11 @@ func New(r Route, bearer string, transport *http.Transport, log *attemptlog.Jour
 	ep, ok := endpoint(r.BaseURL)
 	if !ok {
 		return nil, errConfig
+	}
+	// The endpoint is operator-supplied, so its destination must be permitted.
+	// A transport injected by the caller still owns dial-time enforcement.
+	if err := (netpolicy.Policy{AllowPrivate: r.AllowPrivateUpstream}).CheckBaseURL(ep); err != nil {
+		return nil, err
 	}
 	return &flight{
 		provider: r.Provider, model: model, connection: r.ConnectionID, upstream: r.UpstreamModel,
