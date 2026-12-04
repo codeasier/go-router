@@ -160,6 +160,11 @@ func validateMetadata(kind, raw string) error {
 	return nil
 }
 
+// ValidateCredentialRef reports whether ref is an acceptable opaque credential
+// reference. Read paths that echo a stored reference can use it to redact a
+// row that reached the database outside the repositories.
+func ValidateCredentialRef(ref string) error { return validateCredentialRef(ref) }
+
 func validateCredentialRef(ref string) error {
 	if len(ref) > maxCredentialRefLen {
 		return fmt.Errorf("%w: credential reference longer than %d bytes", ErrInvalid, maxCredentialRefLen)

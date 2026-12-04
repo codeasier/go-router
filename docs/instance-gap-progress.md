@@ -3,10 +3,13 @@
 This tracks the node-side batches from the issue/roadmap audit. The first batch
 was merged through [PR #84](https://github.com/codeasier/go-router/pull/84)
 at `531e33c`; the execution-facts and routing follow-up was merged through
-[PR #86](https://github.com/codeasier/go-router/pull/86) at `a877d15`. The
-storage batch below is currently a local worktree. It does not declare an
-issue, milestone or core v1 complete. The original acceptance criteria in
-[GOALS](GOALS.md) and the [roadmap](ROADMAP.md) still apply.
+[PR #86](https://github.com/codeasier/go-router/pull/86) at `a877d15`; the
+storage and import batch was merged through
+[PR #87](https://github.com/codeasier/go-router/pull/87) at `4bf8bd0`. The admin
+API batch below is currently a local worktree on `feat/issue-16-admin-api`
+(base `origin/main@4bf8bd0`). It does not declare an issue, milestone or core v1
+complete. The original acceptance criteria in [GOALS](GOALS.md) and the
+[roadmap](ROADMAP.md) still apply.
 
 | Acceptance item | Implemented and verified here | Still required |
 | --- | --- | --- |
@@ -15,8 +18,9 @@ issue, milestone or core v1 complete. The original acceptance criteria in
 | #4/#7: single-file journal capacity and serial sync bottleneck | Retained sealed segments, bounded group commit, full-chain replay fencing, synced per-intent authorization, corruption/failure rejection, close/drain | Finite-capacity archival policy; prolonged crash/load validation |
 | #4: dispatcher and durable execution facts | Shared one-shot boundary across implemented handlers; immutable synced outcomes; four evidence classes; missing final recovers UNKNOWN; cancellation closes bodies; outcome failure fences new dispatch; AST bypass guard | Merged in PR #86; billing/account settlement and extended usage coverage belong to later work |
 | #13: combos, request-scoped fallback and account priority | Immutable routing snapshot with per-connection priority and eligibility, published combos over canonical models, one receipt and one outcome per attempt, continuation only after `NOT_SENT` or a trusted refusal, no continuation after `UNKNOWN`/`EXECUTED`/429/cancellation, no continuation after client bytes, observed usage aggregation | Merged in PR #86; operator publication of combos/priorities (connection management, #16/M3); cross-flight combos over unregistered OAuth handlers; quota/health-aware scheduling; live-provider fallback evidence |
-| #14: SQLite driver, schema and migrations | `internal/store` on pure-Go `modernc.org/sqlite`; one writer with `BEGIN IMMEDIATE`, `query_only` reader pool, WAL, `synchronous=FULL`, 5s busy timeout; versioned migrations with checksums and fail-closed verification; configuration and telemetry tables; sealed-only connection secrets; append-only `dispatch_records`; driver comparison benchmark | Remote CI/merge evidence; key distribution, retention and archival policy; not wired into the gateway |
-| #15: repositories and read-only 9router import | Typed validated repositories for connections, provider nodes, aliases, combos and settings; `internal/import9r` reads a snapshot through a read-only foreign handle, refuses protected data directories without approval, maps legacy provider IDs, never copies credential material, is create-only and idempotent, supports dry run and reports conflicts, malformed rows, duplicates and skipped objects | Remote CI/merge evidence; an operator-approved dry run against a real snapshot; connection models, usage history and service keys are deliberately not imported |
+| #14: SQLite driver, schema and migrations | `internal/store` on pure-Go `modernc.org/sqlite`; one writer with `BEGIN IMMEDIATE`, `query_only` reader pool, WAL, `synchronous=FULL`, 5s busy timeout; versioned migrations with checksums and fail-closed verification; configuration and telemetry tables; sealed-only connection secrets; append-only `dispatch_records`; driver comparison benchmark | Merged in PR #87; key distribution, retention and archival policy; the store is read only through the opt-in admin API, never by an inference path |
+| #16: minimal admin API | `internal/adminapi` over `internal/store`: read-only providers and usage summaries, connection CRUD, secret-free responses (opaque `credential_ref`, sealed-secret presence only, metadata, credential reference and base URL re-validated before they are echoed), fixed error text, bounded bodies, windows and scans; `internal/server` mounts it only with `-admin-store`, adds a capability-less service-key class that is `403` on every admin route, refuses an unmatched admin path before the `404` and keeps the read/write key split; `Repos.UsageSummary` aggregates `usage_events` with all-or-unknown counters, an explicit truncation flag and a count of unparsable timestamps | Commit, PR, remote CI and merge evidence; provider-node and other configuration writes; secret rotation and key distribution; retention and archival policy; not deployed |
+| #15: repositories and read-only 9router import | Typed validated repositories for connections, provider nodes, aliases, combos and settings; `internal/import9r` reads a snapshot through a read-only foreign handle, refuses protected data directories without approval, maps legacy provider IDs, never copies credential material, is create-only and idempotent, supports dry run and reports conflicts, malformed rows, duplicates and skipped objects | Merged in PR #87; an operator-approved dry run against a real snapshot; connection models, usage history and service keys are deliberately not imported |
 
 ## Verification
 
@@ -68,6 +72,19 @@ issue, milestone or core v1 complete. The original acceptance criteria in
   `ErrExists`/`ErrNotFound`, rollback with the transaction, and validation
   refusals for identifiers, auth types, credential references, metadata,
   base URLs, alias protocols, combo targets and setting values.
+- Admin API tests cover literal path matching without aliasing, connection
+  CRUD, secret-free responses (raw ciphertext, key ID, algorithm and plaintext
+  assertions), redaction of directly written metadata, credential references and
+  base URLs, request-shape and
+  body-limit refusals before the body is read, usage-summary aggregation with
+  unknown counters, an oversized window and truncation, and a read-only store.
+  Listener tests cover the authorization matrix: a service key is `403` on every
+  admin route, a read key cannot mutate, only the write key can, an unknown
+  bearer is `401`, an unmatched admin path is refused before the `404`, and an
+  unmounted admin path stays `404`. A Linux process test
+  starts the real binary with `-admin-store`, drives the endpoints over HTTP,
+  restarts to prove persistence and asserts that a rejected configuration
+  creates no database.
 - Import tests cover a full synthetic snapshot: five connections, one node, one
   combo, two aliases and settings. They assert that no credential material
   reaches the target database, that the source digest is unchanged, that a
@@ -91,10 +108,12 @@ by these tests.
   priority are implemented for the generic/native/xAI-OAuth Chat routes only;
   no wired provider currently supplies a trusted pre-execution refusal proof.
 - #14/#15: storage ADR, schema, migrations, repositories and the read-only
-  import are implemented locally. An operator-approved dry run against a real
+  import were merged in PR #87. An operator-approved dry run against a real
   9router snapshot, connection-model import, usage history and service keys
   remain open.
-- #16: general managed connections, credential references and usage summaries.
+- #16: the minimal admin API is implemented locally as an opt-in, loopback-only
+  listener surface and is not deployed. Provider-node and other configuration
+  writes, secret rotation, key distribution and retention policy remain open.
 - #2/#17/#18: ingress authentication/config completion, observability, packaging
   and full security review.
 - #7/#24/#25/#26: formal performance, full parity, soak and staged cutover/rollback.

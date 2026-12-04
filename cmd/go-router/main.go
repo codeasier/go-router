@@ -9,12 +9,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/codeasier/go-router/internal/adminapi"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/server"
 	"github.com/codeasier/go-router/internal/singlepilot"
+	adminstore "github.com/codeasier/go-router/internal/store"
 	"github.com/codeasier/go-router/internal/version"
 )
 
@@ -25,6 +28,7 @@ func run() int {
 	addr := flag.String("addr", ":20128", "inference listen address")
 	adminAddr := flag.String("admin-addr", "", "optional management listener (numeric loopback address:port; requires -node-id and GO_ROUTER_MANAGEMENT_KEY)")
 	adminConfigWrite := flag.Bool("management-config-write", false, "enable Linux configuration writes on -admin-addr; requires -config and GO_ROUTER_MANAGEMENT_WRITE_KEY")
+	adminStore := flag.String("admin-store", "", "optional SQLite database for the minimal admin API on -admin-addr (providers, connections, usage summaries); requires -admin-addr")
 	managedVolce := flag.Bool("managed-volce-chat", false, "serve native VolceAPI from managed configuration; requires -management-config-write, -generic-chat-journal and GO_ROUTER_VOLCE_CHAT_KEY")
 	nodeID := flag.String("node-id", "", "stable, non-secret node ID for the management listener")
 	configPath := flag.String("config", "", "optional local node metadata JSON; reload with SIGHUP on Unix unless managed writes are enabled")
@@ -109,8 +113,18 @@ func run() int {
 		return 1
 	}
 	var key string
+	var serviceKeys []string
 	if *adminAddr != "" {
 		key = os.Getenv("GO_ROUTER_MANAGEMENT_KEY")
+		if raw, ok := os.LookupEnv("GO_ROUTER_MANAGEMENT_SERVICE_KEYS"); ok {
+			// An explicitly set variable is a configuration statement, so an
+			// empty or malformed entry is an error rather than a silent skip.
+			serviceKeys = strings.Split(raw, ",")
+		}
+	}
+	if *adminStore != "" && *adminAddr == "" {
+		logger.Error("admin store requires the management listener")
+		return 1
 	}
 	var config *localConfiguration
 	if *configPath != "" {
@@ -271,26 +285,73 @@ func run() int {
 		}
 	}
 
-	servers := []*server.Server{inference}
+	var management *server.Server
 	if *adminAddr != "" {
-		var admin *server.Server
-		var err error
+		opts := server.ManagementOptions{
+			Addr:        *adminAddr,
+			NodeID:      *nodeID,
+			Key:         key,
+			ServiceKeys: serviceKeys,
+			Identity:    config.identity,
+		}
 		if *adminConfigWrite {
-			admin, err = server.NewManagementWithConfig(*adminAddr, *nodeID, key, config.writeKey, config.identity, server.ManagementConfig{
+			opts.WriteKey = config.writeKey
+			opts.Config = &server.ManagementConfig{
 				Validate: config.validateManaged,
 				Apply:    config.applyManaged,
-			})
-		} else {
-			admin, err = server.NewManagementWithIdentity(*adminAddr, *nodeID, key, config.identity)
+			}
+		} else if *adminStore != "" {
+			// The admin API is the write surface here: without this key every
+			// mutation answers 403.
+			opts.WriteKey = os.Getenv("GO_ROUTER_MANAGEMENT_WRITE_KEY")
 		}
+		// Refuse a bad listener configuration before opening any database.
+		if err := server.ValidateManagementOptions(opts); err != nil {
+			logger.Error("invalid management configuration", "err", err)
+			return 1
+		}
+		if *adminStore != "" {
+			db, err := adminstore.Open(context.Background(), adminstore.Options{Path: *adminStore})
+			if err != nil {
+				logger.Error("cannot open admin store", "err", err)
+				return 1
+			}
+			defer db.Close()
+			version, err := db.Version(context.Background())
+			if err != nil {
+				logger.Error("cannot read admin store schema version", "err", err)
+				return 1
+			}
+			if version < adminstore.HeadVersion() {
+				// The database belongs to go-router, and the migration is one
+				// checksummed transaction that refuses anything it cannot verify.
+				if err := db.Migrate(context.Background()); err != nil {
+					logger.Error("cannot migrate admin store", "err", err)
+					return 1
+				}
+				logger.Info("migrated admin store", "from", version, "to", adminstore.HeadVersion())
+			}
+			api, err := adminapi.New(db)
+			if err != nil {
+				logger.Error("cannot build the admin API", "err", err)
+				return 1
+			}
+			opts.Admin = api
+		}
+		admin, err := server.NewManagementWithOptions(opts)
 		if err != nil {
 			logger.Error("invalid management configuration", "err", err)
 			return 1
 		}
-		servers = append(servers, admin)
+		management = admin
 	} else if *nodeID != "" {
 		logger.Error("node ID requires a management listener")
 		return 1
+	}
+
+	servers := []*server.Server{inference}
+	if management != nil {
+		servers = append(servers, management)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

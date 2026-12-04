@@ -9,6 +9,11 @@ in the bearer-token alphabet. The write key can also read status. Inference
 requests and management requests go to different listeners. Select either
 `-synthetic-journal` or the managed VolceAPI mode below.
 
+`GO_ROUTER_MANAGEMENT_SERVICE_KEYS` is an optional comma-separated list of
+service keys. A service key authenticates but holds no management capability:
+every admin route answers it with `403`, reads included. See
+[ADR 0005](adr/0005-admin-api-auth.md).
+
 Managed `-config` must name a valid initial snapshot at an absolute path in a
 dedicated, process-owned private directory (use mode `0700`) on a local
 filesystem. The node locks the directory while it owns the config. Keep it in
@@ -50,6 +55,33 @@ active; if directory sync fails after rename, the new snapshot may already be
 serving. After `503` or a lost response, fetch status and retry the exact
 artifact if appropriate. Status reports what is serving; a successful PUT
 receipt also confirms persistence.
+
+## Admin API over the store
+
+`-admin-store <sqlite path>` mounts the minimal admin API of
+[`internal/adminapi`](../internal/adminapi/README.md) on the same loopback
+listener. It is off by default: without the flag no admin path exists and no
+database is opened. The listener configuration is validated before the database
+is opened, so a rejected configuration creates nothing. The store is migrated to
+this binary's head version on start.
+
+| Request | Bearer | Successful response |
+| --- | --- | --- |
+| `GET /admin/v1/providers` | Read or write | Provider nodes from the store |
+| `GET /admin/v1/connections` | Read or write | Connections, with secret material omitted |
+| `GET /admin/v1/connections/{id}` | Read or write | One connection |
+| `POST /admin/v1/connections` | Write | `201` with the created connection |
+| `PUT /admin/v1/connections/{id}` | Write | The replaced connection; a full replacement that preserves a stored sealed secret |
+| `DELETE /admin/v1/connections/{id}` | Write | `204` |
+| `GET /admin/v1/usage/summary` | Read or write | One aggregated usage window; unknown counters are `null` |
+
+A connection response carries the opaque `credential_ref` and a
+`sealed_secret_present` flag only. No request field accepts a credential, and no
+response returns sealed material or a decrypted value. Without
+`GO_ROUTER_MANAGEMENT_WRITE_KEY` every mutation answers `403`, so the API can be
+mounted read-only. `PUT` and `DELETE` of an unknown connection get `404`, a
+duplicate `POST` gets `409`, and an invalid document or query gets `400` with
+fixed text that never echoes an identifier or a key.
 
 ## Managed VolceAPI Chat
 
