@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/codeasier/go-router/internal/attemptlog"
+	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/minimaxcodewire"
 	"github.com/codeasier/go-router/internal/oauthconnection"
 	"github.com/codeasier/go-router/internal/protocol"
@@ -239,10 +240,12 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Header.Set("Accept", accept)
 	id := h.allocate()
-	if e = h.journal.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: provider, Model: h.binding.Model, ConnectionID: h.scope, Operation: "messages", BodyDigest: sha256.Sum256(body)}); e != nil {
+	attempt, e := dispatcher.Begin(ctx, h.journal, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: provider, Model: h.binding.Model, ConnectionID: h.scope, Operation: "messages", BodyDigest: sha256.Sum256(body)})
+	if e != nil {
 		failure(w, 503, "intent_unavailable")
 		return
 	}
+	defer attempt.EndHTTP()
 	if ctx.Err() != nil {
 		failure(w, 504, "request_expired")
 		return
@@ -257,7 +260,7 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Header.Set("Authorization", "Bearer "+token.Reveal())
-	resp, e := h.transport.RoundTrip(out)
+	resp, e := attempt.RoundTrip(h.transport, out)
 	if e != nil || resp == nil || resp.Body == nil {
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
@@ -361,6 +364,7 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	attempt.Completed(&attemptlog.Usage{InputTokens: usage.Input, OutputTokens: usage.Output, CachedInput: usage.CacheRead, CacheCreation: usage.CacheCreation})
 	if h.observe != nil && ctx.Err() == nil {
 		h.observe(id, usage)
 	}

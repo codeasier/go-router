@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/codeasier/go-router/internal/attemptlog"
+	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/oauthconnection"
 	"github.com/codeasier/go-router/internal/openaichat"
 	"github.com/codeasier/go-router/internal/protocol"
@@ -171,12 +172,19 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	var nonce [16]byte
 	rand.Read(nonce[:])
 	id := "tr_" + hex.EncodeToString(nonce[:])
-	err = h.journal.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: h.owner.Provider, ConnectionID: h.scope, Model: h.model, Operation: "chat", BodyDigest: sha256.Sum256(flight.body)})
-	if err != nil || ctx.Err() != nil || (h.catalog != nil && !h.catalog.valid(cred.Owner, time.Now())) {
+	attempt, err := dispatcher.Begin(ctx, h.journal, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: h.owner.Provider, ConnectionID: h.scope, Model: h.model, Operation: "chat", BodyDigest: sha256.Sum256(flight.body)})
+	if err != nil {
 		fail(w, 503)
 		return
 	}
-	response, err := h.send(ctx, Outbound{URL: flight.url, Owner: h.owner, AttemptID: id, Body: flight.body}, cred.Token)
+	defer attempt.EndHTTP()
+	if ctx.Err() != nil || (h.catalog != nil && !h.catalog.valid(cred.Owner, time.Now())) {
+		fail(w, 503)
+		return
+	}
+	response, err := attempt.Send(func(ctx context.Context) (*http.Response, error) {
+		return h.send(ctx, Outbound{URL: flight.url, Owner: h.owner, AttemptID: id, Body: flight.body}, cred.Token)
+	})
 	if err != nil || response == nil || response.Body == nil {
 		if response != nil && response.Body != nil {
 			_ = response.Body.Close()
@@ -205,7 +213,9 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	}
 	unblock := context.AfterFunc(ctx, closeUpstream)
 	defer unblock()
-	serveEvents(ctx, w, response.Body, flight.decode, flight.responseModel, id, stream)
+	if serveEvents(ctx, w, response.Body, flight.decode, flight.responseModel, id, stream) {
+		attempt.Completed(nil)
+	}
 }
 
 func (h *Handler) validate(raw []byte) (bool, error) {

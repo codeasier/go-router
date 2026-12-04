@@ -11,19 +11,22 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/catalog"
+	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/openaichat"
 	codec "github.com/codeasier/go-router/internal/protocol"
+	"github.com/codeasier/go-router/internal/routing"
 )
 
 const maxBody = 256 << 10
 
 type journal interface {
-	RecordIntent(attemptlog.Intent) error
+	dispatcher.Log
 }
 
 // Routes serves a validated Chat snapshot. Models returns the exact canonical
@@ -84,7 +87,7 @@ func NewConfigured(provider string, names []string, baseURL, key string, log jou
 	if err != nil {
 		return nil, err
 	}
-	return connectionRoutesWithSlots(log, transport, 30*time.Second, options.ModelAliases, slots, c)
+	return routedConnectionRoutes(log, transport, 30*time.Second, options.ModelAliases, slots, nil, RouteOptions{ModelAliases: options.ModelAliases}, c)
 }
 
 const (
@@ -95,6 +98,7 @@ const (
 // Connection is an immutable operator-defined Chat connection.
 type Connection struct {
 	id, key            string
+	connection         string // explicit nonsecret connection ID; empty keeps the provider ID
 	openCodeConnection string
 	xaiOAuth           *xaiOAuthBinding
 	xaiResponses       bool
@@ -103,6 +107,8 @@ type Connection struct {
 	headers            map[string]string
 	baseURL, region    string
 	upstreamProtocol   string
+	priority           uint32 // fill-first order among a model's connections; 0 is unset
+	disabled           bool   // ineligible in this snapshot; still validated
 	prepare            func(string, *openaichat.ParsedRequest, []string) (*openaichat.Prepared, error)
 }
 
@@ -188,13 +194,43 @@ func OpenCodeGo(connectionID string, names []string, key string) (Connection, er
 }
 
 func (c Connection) connectionID() string {
-	if c.xaiOAuth != nil {
+	switch {
+	case c.connection != "":
+		return c.connection
+	case c.xaiOAuth != nil:
 		return c.xaiOAuth.key.Connection
-	}
-	if c.openCodeConnection != "" {
+	case c.openCodeConnection != "":
 		return c.openCodeConnection
 	}
 	return c.id
+}
+
+// GenericConnection is GenericWithProtocol plus an explicit nonsecret
+// connection ID, so one provider namespace can own several operator-selected
+// connections (accounts) in a single instance. The ID is recorded in every
+// attempt and must be unique across the instance; it is never a credential.
+func GenericConnection(provider, connectionID string, names []string, baseURL, key, upstream string, headersJSON *string) (Connection, error) {
+	c, err := GenericWithProtocol(provider, names, baseURL, key, upstream, headersJSON)
+	if err != nil {
+		return Connection{}, err
+	}
+	if !attemptlog.ValidRouteIDs(provider, provider, connectionID) {
+		return Connection{}, errors.New("invalid generic Chat connection ID")
+	}
+	c.connection = connectionID
+	return c, nil
+}
+
+// Scheduled returns a copy with explicit fill-first priority and eligibility.
+// Priority is only required, and only compared, when a model has more than one
+// connection: smaller values are attempted first and equal active priorities
+// are rejected at startup. It selects nothing by itself and reads no state.
+func (c Connection) Scheduled(priority uint32, active bool) (Connection, error) {
+	if c.id == "" {
+		return Connection{}, errors.New("invalid Chat connection")
+	}
+	c.priority, c.disabled = priority, !active
+	return c, nil
 }
 
 // Keep the selected provider wrapper intact: OpenCode Go adds its dedicated
@@ -228,9 +264,15 @@ func NewConnectionsWithAliases(log journal, aliases []ChatAlias, connections ...
 	return connectionRoutesWithAliases(log, chatTransport(), 30*time.Second, aliases, connections...)
 }
 
+// RouteOptions is an immutable operator snapshot. Combos publish ordered
+// target lists; Observe, if set, receives one nonblocking per-request summary
+// of durable attempt facts and must be concurrency-safe. Observe is not
+// settlement and must not retry, schedule or mutate routing state.
 type RouteOptions struct {
 	MaxInFlight  int
 	ModelAliases []ChatAlias
+	Combos       []routing.Combo
+	Observe      func(routing.Summary)
 }
 
 // NewConnectionsWithOptions shares one admission bound across all selected routes.
@@ -239,11 +281,15 @@ func NewConnectionsWithOptions(log journal, options RouteOptions, connections ..
 	if err != nil {
 		return nil, err
 	}
-	return connectionRoutesWithSlots(log, chatTransport(), 30*time.Second, options.ModelAliases, slots, connections...)
+	return routedConnectionRoutes(log, chatTransport(), 30*time.Second, options.ModelAliases, slots, nil, options, connections...)
 }
 
 const DefaultMaxInFlight = 16
 const MaxInFlightLimit = 16384
+
+// maxChatConnections bounds one instance's operator snapshot. Routing itself
+// bounds the per-request plan; this bounds startup validation and probing.
+const maxChatConnections = 64
 
 func admissionSlots(limit int) (chan struct{}, error) {
 	if limit == 0 {
@@ -272,17 +318,40 @@ func connectionRoutesWithAliases(log journal, transport http.RoundTripper, timeo
 }
 
 func connectionRoutesWithSlots(log journal, transport http.RoundTripper, timeout time.Duration, definitions []ChatAlias, slots chan struct{}, connections ...Connection) (Routes, error) {
-	return configuredConnectionRoutes(log, transport, timeout, definitions, slots, nil, connections...)
+	return routedConnectionRoutes(log, transport, timeout, definitions, slots, nil, RouteOptions{ModelAliases: definitions}, connections...)
 }
 
 func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeout time.Duration, definitions []ChatAlias, slots chan struct{}, managedVolce map[string]catalog.ModelPolicy, connections ...Connection) (Routes, error) {
-	if log == nil || transport == nil || len(connections) == 0 || len(connections) > 16 || timeout <= 0 {
+	return routedConnectionRoutes(log, transport, timeout, definitions, slots, managedVolce, RouteOptions{ModelAliases: definitions}, connections...)
+}
+
+type routeKey struct{ provider, connection string }
+
+// routedConnectionRoutes compiles one immutable routing snapshot: a catalog
+// namespace per provider, a journal-unique connection ID per connection, and
+// optional combos over canonical model IDs. Compiling never sends a request,
+// reads a credential store or records an intent.
+func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout time.Duration, definitions []ChatAlias, slots chan struct{}, managedVolce map[string]catalog.ModelPolicy, options RouteOptions, connections ...Connection) (Routes, error) {
+	if log == nil || transport == nil || len(connections) == 0 || len(connections) > maxChatConnections || timeout <= 0 {
 		return nil, errors.New("invalid Chat connections")
 	}
-	specs := make([]catalog.ProviderSpec, 0, len(connections))
-	byID := make(map[string]Connection, len(connections))
+	type providerGroup struct {
+		spec      catalog.ProviderSpec
+		modelSeen map[string]bool
+		aliasSeen map[string]bool
+		oauth     bool
+		count     int
+	}
+	var order []string
+	groups := make(map[string]*providerGroup, len(connections))
+	byRoute := make(map[routeKey]Connection, len(connections))
+	var routes []routing.Route
 	var resolver *openaichat.OpenCodeGoSessionResolver
 	usedConnectionIDs := make(map[string]bool, len(connections))
+	parsed, err := openaichat.ParseClientRequest([]byte(`{"model":"startup"}`))
+	if err != nil {
+		return nil, err
+	}
 	for _, c := range connections {
 		if c.xaiOAuth != nil && !c.validXAIOAuth() {
 			return nil, errors.New("invalid xAI OAuth Chat connection")
@@ -298,10 +367,24 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 		if len(c.models) == 0 || len(c.models) > 128 || (c.prepare == nil && c.openCodeConnection == "" && c.xaiOAuth == nil) {
 			return nil, errors.New("invalid Chat connection")
 		}
-		models := make([]catalog.ModelSpec, 0, len(c.models))
-		parsed, err := openaichat.ParseClientRequest([]byte(`{"model":"startup"}`))
-		if err != nil {
-			return nil, err
+		group := groups[c.id]
+		if group == nil {
+			group = &providerGroup{spec: catalog.ProviderSpec{ID: c.id, Transport: "provider-chat"}, modelSeen: map[string]bool{}, aliasSeen: map[string]bool{}}
+			groups[c.id] = group
+			order = append(order, c.id)
+		}
+		// Several connections may share one provider namespace only when they
+		// use the same credential mode. Mixing an OAuth binding with a static
+		// key keeps the namespace ambiguous and fails closed.
+		if group.count > 0 && group.oauth != (c.xaiOAuth != nil) {
+			return nil, errors.New("ambiguous dual-mode Chat provider")
+		}
+		group.oauth, group.count = c.xaiOAuth != nil, group.count+1
+		for _, alias := range c.aliases {
+			if !group.aliasSeen[alias] {
+				group.aliasSeen[alias] = true
+				group.spec.Aliases = append(group.spec.Aliases, alias)
+			}
 		}
 		for _, name := range c.models {
 			id := c.id + "/" + name
@@ -331,10 +414,17 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 					return nil, err
 				}
 			}
-			models = append(models, catalog.ModelSpec{ID: name, Policy: managedVolce[name]})
+			if !group.modelSeen[name] {
+				group.modelSeen[name] = true
+				group.spec.Models = append(group.spec.Models, catalog.ModelSpec{ID: name, Policy: managedVolce[name]})
+			}
+			routes = append(routes, routing.Route{Provider: c.id, Model: id, ConnectionID: cid, Priority: c.priority, Active: !c.disabled})
+			byRoute[routeKey{c.id, cid}] = c
 		}
-		specs = append(specs, catalog.ProviderSpec{ID: c.id, Aliases: c.aliases, Transport: "provider-chat", Models: models})
-		byID[c.id] = c
+	}
+	specs := make([]catalog.ProviderSpec, 0, len(order))
+	for _, id := range order {
+		specs = append(specs, groups[id].spec)
 	}
 	registry, err := catalog.New(specs)
 	if err != nil {
@@ -343,6 +433,22 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 	aliases, err := validateChatAliases(registry, definitions, connections)
 	if err != nil {
 		return nil, err
+	}
+	if err := routing.Validate(routes, options.Combos); err != nil {
+		return nil, err
+	}
+	comboNames := make(map[string]bool, len(options.Combos))
+	for _, combo := range options.Combos {
+		if _, err := registry.LookupProvider(combo.Name); err == nil {
+			return nil, errors.New("combo name collides with a provider")
+		}
+		if _, err := registry.Lookup(combo.Name); err == nil {
+			return nil, errors.New("combo name collides with a model")
+		}
+		if _, exists := aliases[combo.Name]; exists {
+			return nil, errors.New("combo name collides with a Chat alias")
+		}
+		comboNames[combo.Name] = true
 	}
 	type listedModel struct {
 		ID              string `json:"id"`
@@ -360,6 +466,16 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 			entry.ContextWindow, entry.MaxOutputTokens = m.Policy.ContextWindow, m.Policy.MaxOutputTokens
 		}
 		models = append(models, entry)
+	}
+	// Combos are routable names, not upstream models: list them so clients can
+	// select one, and never advertise them as a provider's model.
+	comboIDs := make([]string, 0, len(options.Combos))
+	for _, combo := range options.Combos {
+		comboIDs = append(comboIDs, combo.Name)
+	}
+	slices.Sort(comboIDs)
+	for _, name := range comboIDs {
+		models = append(models, listedModel{ID: name, Object: "model", OwnedBy: "combo"})
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
@@ -415,121 +531,196 @@ func configuredConnectionRoutes(log journal, transport http.RoundTripper, timeou
 			reject(w, 400, "invalid Chat body")
 			return
 		}
-		model, aliased := aliases[input.Model()]
-		if protocol != catalog.ProtocolChat || !aliased {
-			model, err = registry.Lookup(input.Model())
-			if err != nil {
+		// Resolve the published name to an ordered attempt plan. Aliases stay
+		// Chat-only; combos and canonical models resolve on every protocol.
+		var plan []routing.Route
+		if model, aliased := aliases[input.Model()]; aliased && protocol == catalog.ProtocolChat {
+			plan, err = routing.Resolve(model.ID, routes, options.Combos)
+		} else if comboNames[input.Model()] {
+			plan, err = routing.Resolve(input.Model(), routes, options.Combos)
+		} else {
+			model, lookupErr := registry.Lookup(input.Model())
+			if lookupErr != nil {
 				reject(w, 404, "unknown model")
 				return
 			}
+			plan, err = routing.Resolve(model.ID, routes, options.Combos)
 		}
-		connection := byID[model.ProviderID]
-		target := protocol
-		if managedVolce != nil {
-			target = model.Policy.TargetProtocol(protocol)
+		if err != nil || len(plan) == 0 {
+			reject(w, 404, "unknown model")
+			return
 		}
-		var request preparedChat
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
-		if managedVolce != nil {
-			request, err = openaichat.PrepareVolceConverted(ctx, model.Name, protocol, target, body, input, model.Policy, r.Header)
-		} else if protocol == catalog.ProtocolResponses && connection.xaiResponses {
-			input, err = openaichat.ParseXAIResponses(body)
-			if err != nil {
-				reject(w, 400, "invalid Responses body")
+		var facts []routing.Fact
+		if options.Observe != nil {
+			defer func() { options.Observe(routing.Summarize(facts)) }()
+		}
+		wrote, dispatched := false, false
+		var last attemptlog.Execution
+		for _, route := range plan {
+			connection, known := byRoute[routeKey{route.Provider, route.ConnectionID}]
+			model, lookupErr := registry.Lookup(route.Model)
+			if !known || lookupErr != nil {
+				reject(w, 503, "route configuration unavailable")
 				return
 			}
-			request, err = openaichat.PrepareXAIResponses(model.Name, input, r.Header.Values("Accept"))
-		} else if native || connection.upstreamProtocol == codec.Responses || connection.openCodeConnection != "" && !openaichat.OpenCodeGoChatModel(model.Name) {
-			request, target, err = connection.prepareProtocol(ctx, model.Name, protocol, body, input, r.Header, resolver)
-		} else {
-			request, err = connection.prepareChat(model.Name, input, r.Header, resolver)
+			// Each target negotiates its own model, protocol and session from
+			// the same validated client body, before recording any intent.
+			attemptInput := input
+			target := protocol
+			if managedVolce != nil {
+				target = model.Policy.TargetProtocol(protocol)
+			}
+			var request preparedChat
+			var prepareErr error
+			switch {
+			case managedVolce != nil:
+				request, prepareErr = openaichat.PrepareVolceConverted(ctx, model.Name, protocol, target, body, attemptInput, model.Policy, r.Header)
+			case protocol == catalog.ProtocolResponses && connection.xaiResponses:
+				attemptInput, prepareErr = openaichat.ParseXAIResponses(body)
+				if prepareErr == nil {
+					request, prepareErr = openaichat.PrepareXAIResponses(model.Name, attemptInput, r.Header.Values("Accept"))
+				}
+			case native || connection.upstreamProtocol == codec.Responses || connection.openCodeConnection != "" && !openaichat.OpenCodeGoChatModel(model.Name):
+				request, target, prepareErr = connection.prepareProtocol(ctx, model.Name, protocol, body, attemptInput, r.Header, resolver)
+			default:
+				request, prepareErr = connection.prepareChat(model.Name, attemptInput, r.Header, resolver)
+			}
+			if prepareErr != nil {
+				// Nothing was recorded or sent for this target. A later target
+				// may still express the same request; if none can, the request
+				// is reported as an invalid body below.
+				continue
+			}
+			converted := target != protocol
+			var nonce [16]byte
+			if _, err = rand.Read(nonce[:]); err != nil {
+				reject(w, 503, "could not allocate request ID")
+				return
+			}
+			id := hex.EncodeToString(nonce[:])
+			if ctx.Err() != nil {
+				return
+			}
+			attempt, err := dispatcher.Begin(ctx, log, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: model.ProviderID,
+				Model: model.ID, ConnectionID: connection.connectionID(), Operation: target, BodyDigest: request.BodyDigest()})
+			if err != nil {
+				reject(w, 503, "dispatch journal unavailable")
+				return
+			}
+			dispatched = true
+			// One attempt, one final observation: every exit below persists it,
+			// and a failed required write aborts the response instead of ending
+			// it cleanly. Continuing to another target requires proof that this
+			// attempt did not execute.
+			next := func() bool {
+				defer func() {
+					if attempt.Finish() != nil {
+						panic(http.ErrAbortHandler)
+					}
+					facts = append(facts, routing.Fact{Provider: model.ProviderID, Model: model.ID, ConnectionID: connection.connectionID(), Outcome: attempt.Outcome()})
+				}()
+				if ctx.Err() != nil {
+					return false
+				}
+				outbound, err := connection.newOutbound(ctx, request)
+				if err != nil {
+					if ctx.Err() != nil {
+						upstreamFailure(w, ctx, err)
+						return false
+					}
+					// Credential or setup failure before the executor: this
+					// attempt provably sent nothing.
+					return !wrote
+				}
+				// Apply only the selected route's operator snapshot, only to its
+				// origin request. Native routes have no generic header snapshot;
+				// the transport never consumes it as CONNECT headers either.
+				for name, value := range connection.headers {
+					outbound.Header.Set(name, value)
+				}
+				outbound.Header.Set("Accept-Encoding", "identity")
+				if ctx.Err() != nil {
+					return false
+				}
+				response, err := attempt.RoundTrip(transport, outbound)
+				if err != nil {
+					if errors.Is(err, attemptlog.ErrInvalid) || errors.Is(err, dispatcher.ErrState) {
+						reject(w, 503, "upstream configuration unavailable")
+						return false
+					}
+					if dispatcher.FallbackAllowed(attempt.Outcome().Execution) && !wrote && ctx.Err() == nil {
+						return true
+					}
+					if attempt.Outcome().Execution == attemptlog.RejectedWithoutExecution && ctx.Err() == nil {
+						reject(w, http.StatusBadGateway, "upstream rejected this request without execution")
+						return false
+					}
+					upstreamFailure(w, ctx, err)
+					return false
+				}
+				started := false
+				observation, err := request.DecodeMedia(ctx, response, func(media string, data []byte) error {
+					if !started {
+						w.Header().Set("Cache-Control", "no-store")
+						w.Header().Set("Content-Type", media)
+						started = true
+						wrote = true
+					}
+					if _, err := w.Write(data); err != nil {
+						return err
+					}
+					if media == "text/event-stream" {
+						return http.NewResponseController(w).Flush()
+					}
+					return nil
+				})
+				if err == nil && observation.Complete {
+					attempt.Completed(dispatcher.ChatUsage(observation.Usage))
+				}
+				if err != nil && started && (managedVolce != nil || converted || connection.upstreamProtocol == codec.Responses) {
+					// Never report a partial native stream as a clean HTTP completion.
+					panic(http.ErrAbortHandler)
+				}
+				if err != nil && !started {
+					if ctx.Err() == nil && errors.Is(err, openaichat.ErrHTTPStatus) {
+						switch {
+						case observation.HTTPStatus == http.StatusTooManyRequests:
+							reject(w, http.StatusTooManyRequests, "upstream rate limited")
+							return false
+						case managedVolce != nil && (observation.HTTPStatus == http.StatusBadRequest ||
+							observation.HTTPStatus == http.StatusNotFound || observation.HTTPStatus == http.StatusUnprocessableEntity):
+							reject(w, observation.HTTPStatus, "upstream rejected this request for the configured model and protocol")
+							return false
+						case connection.openCodeConnection != "" && observation.HTTPStatus == http.StatusBadRequest:
+							// Keep the native request-error classification, not the
+							// provider's body, headers, or a new dispatch attempt.
+							reject(w, http.StatusBadRequest, "upstream rejected Chat request")
+							return false
+						}
+					}
+					upstreamFailure(w, ctx, err)
+				}
+				// A completed, interrupted or unclassified attempt may have
+				// executed: never continue to another target, and never
+				// fabricate a [DONE] for an interrupted stream.
+				return false
+			}()
+			last = attempt.Outcome().Execution
+			if !next {
+				return
+			}
 		}
-		if err != nil {
+		if !dispatched {
 			reject(w, 400, "invalid Chat body")
 			return
 		}
-		converted := target != protocol
-		var nonce [16]byte
-		if _, err = rand.Read(nonce[:]); err != nil {
-			reject(w, 503, "could not allocate request ID")
+		if last == attemptlog.RejectedWithoutExecution {
+			reject(w, http.StatusBadGateway, "upstream rejected this request without execution")
 			return
 		}
-		id := hex.EncodeToString(nonce[:])
-		if ctx.Err() != nil {
-			return
-		}
-		if err = log.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: model.ProviderID,
-			Model: model.ID, ConnectionID: connection.connectionID(), Operation: target, BodyDigest: request.BodyDigest()}); err != nil {
-			reject(w, 503, "dispatch journal unavailable")
-			return
-		}
-		if ctx.Err() != nil {
-			return
-		}
-		outbound, err := connection.newOutbound(ctx, request)
-		if err != nil {
-			if ctx.Err() == nil {
-				reject(w, 503, "upstream configuration unavailable")
-			} else {
-				upstreamFailure(w, ctx, err)
-			}
-			return
-		}
-		// Apply only the selected route's operator snapshot, only to its
-		// origin request. Native routes have no generic header snapshot;
-		// the transport never consumes it as CONNECT headers either.
-		for name, value := range connection.headers {
-			outbound.Header.Set(name, value)
-		}
-		outbound.Header.Set("Accept-Encoding", "identity")
-		if ctx.Err() != nil {
-			return
-		}
-		response, err := transport.RoundTrip(outbound)
-		if err != nil {
-			upstreamFailure(w, ctx, err)
-			return
-		}
-		started := false
-		observation, err := request.DecodeMedia(ctx, response, func(media string, data []byte) error {
-			if !started {
-				w.Header().Set("Cache-Control", "no-store")
-				w.Header().Set("Content-Type", media)
-				started = true
-			}
-			if _, err := w.Write(data); err != nil {
-				return err
-			}
-			if media == "text/event-stream" {
-				return http.NewResponseController(w).Flush()
-			}
-			return nil
-		})
-		if err != nil && started && (managedVolce != nil || converted || connection.upstreamProtocol == codec.Responses) {
-			// Never report a partial native stream as a clean HTTP completion.
-			panic(http.ErrAbortHandler)
-		}
-		if err != nil && !started {
-			if ctx.Err() == nil && errors.Is(err, openaichat.ErrHTTPStatus) {
-				switch {
-				case observation.HTTPStatus == http.StatusTooManyRequests:
-					reject(w, http.StatusTooManyRequests, "upstream rate limited")
-					return
-				case managedVolce != nil && (observation.HTTPStatus == http.StatusBadRequest ||
-					observation.HTTPStatus == http.StatusNotFound || observation.HTTPStatus == http.StatusUnprocessableEntity):
-					reject(w, observation.HTTPStatus, "upstream rejected this request for the configured model and protocol")
-					return
-				case connection.openCodeConnection != "" && observation.HTTPStatus == http.StatusBadRequest:
-					// Keep the native request-error classification, not the
-					// provider's body, headers, or a new dispatch attempt.
-					reject(w, http.StatusBadRequest, "upstream rejected Chat request")
-					return
-				}
-			}
-			upstreamFailure(w, ctx, err)
-		}
-		// An interrupted stream ends without a fabricated [DONE] or a second call.
+		reject(w, http.StatusServiceUnavailable, "upstream configuration unavailable")
 	}
 	mux.HandleFunc("POST /v1/chat/completions", dispatch)
 	mux.HandleFunc("POST /v1/responses", dispatch)

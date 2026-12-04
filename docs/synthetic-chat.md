@@ -27,8 +27,10 @@ The directory lists only canonical `fixture/demo/chat`; the fixed peer returns
 `model: "demo/chat"` and the synthetic message. Set `"stream":true` for SSE
 ending in `[DONE]`. Each accepted request records a durable dispatch intent
 before contacting the owned loopback peer. Match `X-Request-ID` with the
-journal and the process's `synthetic dispatch` log. Completion/usage values
-are synthetic observations, not durable settlement, billing or retry authority.
+journal and the process's `synthetic dispatch` log. The shared
+[dispatcher](../internal/dispatcher/README.md) also persists one final execution
+observation; a missing final remains `UNKNOWN` after recovery. Completion/usage
+values are synthetic observations, not billing or retry authority.
 
 To disable the model, set `enabled:false` on it, change the revision to
 `pilot-2`, replace the file atomically, and send `SIGHUP` to this process.

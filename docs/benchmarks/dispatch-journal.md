@@ -124,3 +124,20 @@ location per committed receipt and is rebuilt by scanning the retained chain.
 Disk bytes and benchmark `B/op` do not measure live index memory, RSS or
 recovery latency. This arithmetic neither completes #25 nor selects a
 retention or archival policy.
+
+## Execution-facts follow-up
+
+The M1.3 follow-up adds a second durable record per finalized attempt and reads
+the original intent before appending that outcome. The raw results above are
+historical **intent-only** measurements; they do not measure an intent/outcome
+pair or justify a new gateway-throughput claim.
+
+Outcomes consume the same finite disk quota, so the budget section above counts
+intent lines only: a workload that finalizes every attempt needs capacity for
+both records, and no reserved outcome space or archival policy exists yet. Line
+sizes for outcome records were not measured for that table.
+
+The strengthened stock test now includes two failure cases (429 and truncated
+JSON), validates 1,032 intents and 1,032 outcomes at the 1,024-stream setting,
+and restarts without replay. That remains a correctness test, not a new
+performance benchmark.

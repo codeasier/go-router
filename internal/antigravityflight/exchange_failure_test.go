@@ -197,12 +197,13 @@ func TestObservedExchangeFailureOverLoopbackWithDurableJournal(t *testing.T) {
 				}
 				b, err := os.ReadFile(journalPath)
 				_, entry, hasHeader := bytes.Cut(b, []byte{'\n'})
-				if err != nil || !hasHeader || bytes.Count(entry, []byte{'\n'}) != 1 || bytes.Contains(b, []byte("private")) ||
+				if err != nil || !hasHeader || bytes.Count(entry, []byte{'\n'}) != 2 || bytes.Contains(b, []byte("private")) ||
 					bytes.Contains(b, []byte("RESOURCE_EXHAUSTED")) || bytes.Contains(b, []byte("quotaResetTimeStamp")) ||
 					bytes.Contains(b, []byte("retryDelay")) {
 					t.Fatalf("wrong or non-private journal: %v", err)
 				}
-				_, jsonPart, ok := bytes.Cut(entry, []byte{'\t'})
+				first, _, _ := bytes.Cut(entry, []byte{'\n'})
+				_, jsonPart, ok := bytes.Cut(first, []byte{'\t'})
 				var r attemptlog.Record
 				if !ok || json.Unmarshal(jsonPart, &r) != nil {
 					t.Fatal("could not inspect the intent")
@@ -213,6 +214,10 @@ func TestObservedExchangeFailureOverLoopbackWithDurableJournal(t *testing.T) {
 				}
 				defer reopened.Close()
 				record, ok, err := reopened.Lookup(r.Intent.RequestID)
+				want := attemptlog.Unknown
+				if record.Outcome == nil || record.Execution() != want {
+					t.Fatal("wrong recovered execution evidence", record.Execution())
+				}
 				prepared, _, prepErr := prepare([]byte(q), model)
 				if err != nil || prepErr != nil || !ok || record.Intent.BodyDigest != sha256.Sum256(prepared) ||
 					record.Intent.Provider != "antigravity" || record.Intent.ConnectionID != connection ||

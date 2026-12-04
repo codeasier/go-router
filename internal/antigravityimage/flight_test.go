@@ -28,6 +28,14 @@ type vector struct {
 	Visibility         []bool
 }
 
+type intentFunc func(attemptlog.Intent) error
+
+func (f intentFunc) RecordIntent(in attemptlog.Intent) error        { return f(in) }
+func (f intentFunc) RecordOutcome(string, attemptlog.Outcome) error { return nil }
+func newFlight(connection string, record func(attemptlog.Intent) error, exchange Exchange, observe func(Receipt), timeout time.Duration) http.Handler {
+	return flightWithLog(connection, intentFunc(record), exchange, observe, timeout)
+}
+
 func vectors(t *testing.T) []vector {
 	t.Helper()
 	b, e := os.ReadFile("testdata/oracle.json")

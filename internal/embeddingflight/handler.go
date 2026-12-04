@@ -23,6 +23,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/catalog"
 	"github.com/codeasier/go-router/internal/chatwire"
+	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/embeddingwire"
 )
 
@@ -38,6 +39,7 @@ type flight struct {
 	deadline                                                time.Duration
 	transport                                               http.RoundTripper
 	record                                                  func(attemptlog.Intent) error
+	settle                                                  func(string, attemptlog.Outcome) error
 	usage                                                   func(string, chatwire.Usage)
 	slots                                                   chan struct{}
 }
@@ -89,10 +91,13 @@ func New(r Route, bearer string, transport *http.Transport, log *attemptlog.Jour
 	}
 	return &flight{
 		provider: r.Provider, model: model, connection: r.ConnectionID, upstream: r.UpstreamModel,
-		endpoint: ep, bearer: bearer, transport: transport, record: log.RecordIntent,
+		endpoint: ep, bearer: bearer, transport: transport, record: log.RecordIntent, settle: log.RecordOutcome,
 		deadline: deadline, usage: observe, slots: make(chan struct{}, 16),
 	}, nil
 }
+
+func (f *flight) RecordIntent(in attemptlog.Intent) error               { return f.record(in) }
+func (f *flight) RecordOutcome(id string, out attemptlog.Outcome) error { return f.settle(id, out) }
 
 // Use the pinned custom adapter's trailing slash / embeddings normalization,
 // only on explicit unambiguous HTTPS operator URLs. Never infer a provider.
@@ -226,15 +231,16 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	idbuf := [16]byte{}
 	rand.Read(idbuf[:])
 	id := hex.EncodeToString(idbuf[:])
-	err = f.record(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: f.provider, Model: f.model, ConnectionID: f.connection, Operation: "embeddings", BodyDigest: sha256.Sum256(body)})
-	if stop(w, ctx) {
-		return
-	}
+	attempt, err := dispatcher.Begin(ctx, f, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: f.provider, Model: f.model, ConnectionID: f.connection, Operation: "embeddings", BodyDigest: sha256.Sum256(body)})
 	if err != nil {
 		failure(w, 503, "embedding journal unavailable")
 		return
 	}
-	resp, err := f.transport.RoundTrip(out) // exactly one application call; no Client.Do redirect loop
+	defer attempt.EndHTTP()
+	if stop(w, ctx) {
+		return
+	}
+	resp, err := attempt.RoundTrip(f.transport, out)
 	if resp != nil && resp.Body != nil {
 		defer resp.Body.Close()
 	}
@@ -266,6 +272,7 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		failure(w, 502, "invalid embedding response")
 		return
 	}
+	attempt.Completed(dispatcher.ChatUsage(result.Usage))
 	if f.usage != nil && result.Usage != nil {
 		f.usage(id, *result.Usage)
 	}

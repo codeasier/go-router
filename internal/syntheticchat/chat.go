@@ -22,6 +22,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/catalog"
 	"github.com/codeasier/go-router/internal/chatwire"
+	"github.com/codeasier/go-router/internal/dispatcher"
 )
 
 const (
@@ -33,7 +34,7 @@ const (
 )
 
 type IntentLog interface {
-	RecordIntent(attemptlog.Intent) error
+	dispatcher.Log
 }
 
 type Execution string
@@ -193,10 +194,12 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 	if ctx.Err() != nil {
 		return
 	}
-	if err := h.fixture.Journal.RecordIntent(intent); err != nil {
+	attempt, err := dispatcher.Begin(ctx, h.fixture.Journal, intent)
+	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "dispatch_unavailable", "Could not record dispatch intent")
 		return
 	}
+	defer attempt.EndHTTP()
 	if ctx.Err() != nil {
 		if r.Context().Err() == nil {
 			writeError(w, http.StatusGatewayTimeout, "upstream_timeout", "Synthetic dispatch deadline exceeded")
@@ -204,7 +207,7 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o.Execution = Unknown
-	res, err := h.fixture.Transport.RoundTrip(request)
+	res, err := attempt.RoundTrip(h.fixture.Transport, request)
 	if res != nil && res.Body != nil {
 		defer res.Body.Close()
 	}
@@ -229,6 +232,7 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 	}
 	if o.Complete {
 		o.Execution = Executed
+		attempt.Completed(dispatcher.ChatUsage(o.Usage))
 	}
 }
 

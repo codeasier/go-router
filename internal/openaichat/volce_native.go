@@ -92,13 +92,16 @@ func (p *VolceNativeRequest) DecodeMedia(ctx context.Context, resp *http.Respons
 		return nil
 	}
 	if p.stream {
-		err = p.decodeStream(ctx, resp.Body, sink)
+		err = p.decodeStream(ctx, resp.Body, sink, &o)
 	} else {
 		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
 		if readErr != nil || len(body) > maxResponse || !p.validEnvelope(body) {
 			return o, ErrInvalidResponse
 		}
 		err = sink(body)
+		if err == nil {
+			o.Usage = observedUsage(p.protocol, body)
+		}
 	}
 	o.Complete = err == nil
 	return o, err
@@ -131,7 +134,7 @@ func volceResponseID(body []byte, statuses ...string) string {
 	return ""
 }
 
-func (p *VolceNativeRequest) decodeStream(ctx context.Context, source io.Reader, sink func([]byte) error) error {
+func (p *VolceNativeRequest) decodeStream(ctx context.Context, source io.Reader, sink func([]byte) error, observation *Observation) error {
 	r := bufio.NewReaderSize(source, chatwire.MaxEvent)
 	remaining := maxResponse
 	started := false
@@ -198,6 +201,7 @@ func (p *VolceNativeRequest) decodeStream(ctx context.Context, source io.Reader,
 			return err
 		}
 		if terminal {
+			observation.Usage = observedEventUsage(p.protocol, e.Data)
 			return nil
 		}
 	}

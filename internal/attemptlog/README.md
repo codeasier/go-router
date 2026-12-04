@@ -1,4 +1,4 @@
-# Durable dispatch intent journal
+# Durable dispatch intent and outcome journal
 
 Linux and macOS use a private, exclusively owned directory on a local filesystem
 with advisory locks and file/directory sync. `RecordIntent` returns success only
@@ -7,7 +7,7 @@ the handle; callers must not dispatch. Recovery never sends or authorizes replay
 
 ## Group commit
 
-One bounded worker coalesces up to 64 intents for at most a 1 ms collection
+One bounded worker coalesces up to 64 records for at most a 1 ms collection
 window, then writes and syncs each file chunk once. Its queue holds at most one
 batch; additional callers wait. Each caller still receives an individual result
 only after its own record is durable. Duplicate attempt IDs are rejected both
@@ -64,8 +64,34 @@ cross-segment lookup and duplicate rejection, capacity exhaustion, sync failures
 torn seals, missing archives and symlinks. These prove the dispatch barrier and
 recovery boundaries, not a seven-day soak, power-loss durability or G3 throughput.
 
-## Remaining execution-fact scope
+## Execution facts
 
-Records contain intent metadata and a body digest, not prompts, credentials,
-execution outcomes or usage settlement. An intent without other evidence remains
-`UNKNOWN`. Full four-class execution settlement is still issue #4 work.
+`RecordOutcome(attemptID, outcome)` appends one immutable final observation for
+an existing intent. It copies the original request/provider/model/connection/
+operation/body-digest binding; callers cannot replace that metadata. Each final
+observation has its own synced checksum record and timestamp. `Lookup` returns
+the latest record (its `UnixMilli` is that event's timestamp). The retained
+original intent remains unchanged. No second final, orphan final, changed
+binding, backwards timestamp or intent after a final is accepted during recovery.
+
+`Record.Execution()` returns `UNKNOWN` for an intent without an outcome. This
+includes legacy logs and process exit after a possibly dispatched request.
+Recovery never manufactures a successful or not-sent outcome. Final records do
+not release an attempt ID for reuse, even for `NOT_SENT` or a confirmed refusal.
+The [dispatcher](../dispatcher/README.md) owns classification and one-shot I/O.
+
+Usage contains only validated upstream counters; absent counters remain nil,
+including absent totals. No request/response bodies, credentials, provider error
+text, inferred totals, prices, billable units or client acknowledgements are
+stored. This settles an attempt's observed execution facts, not an account's
+invoice, quota or fleet-wide usage ledger.
+
+An outcome write/sync/capacity failure fences new dispatch on that handle. A
+complete but unacknowledged append may recover as a final observation; a torn
+append fails recovery. Neither permits replay. Final observations share the
+same finite disk quota, so capacity planning must account for both intent and
+outcome records. There is no reserved outcome space or automatic archival.
+
+Old v1 intent bytes still read without migration. Once an outcome is appended,
+old readers reject its unknown field/canonical bytes rather than ignore it.
+Do not delete outcome rows to downgrade. Back up the complete journal directory.

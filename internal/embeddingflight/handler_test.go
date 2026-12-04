@@ -267,10 +267,11 @@ func TestTLSRedirectNoReplay(t *testing.T) {
 func TestCancellationBeforeAndAfterBarrier(t *testing.T) {
 	f, _, _ := fixture(t, "https://fixed.invalid/v1", &http.Transport{}, time.Second, nil)
 	calls, records := 0, 0
+	record := f.record
 	f.transport = rtFunc(func(*http.Request) (*http.Response, error) { calls++; return nil, errors.New("unexpected") })
 	for _, after := range []bool{false, true} {
 		ctx, cancel := context.WithCancel(context.Background())
-		f.record = func(attemptlog.Intent) error { records++; cancel(); return nil }
+		f.record = func(in attemptlog.Intent) error { records++; err := record(in); cancel(); return err }
 		if !after {
 			cancel()
 		}

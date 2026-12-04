@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/codeasier/go-router/internal/attemptlog"
+	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/grokcliwire"
 	"github.com/codeasier/go-router/internal/oauthconnection"
 	"github.com/codeasier/go-router/internal/protocol"
@@ -168,10 +169,12 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 		defer h.sessions.release(session)
 	}
 	id := h.newID()
-	if err := h.journal.RecordIntent(attemptlog.Intent{RequestID: id, AttemptID: id, Provider: h.key.Provider, Model: h.model, ConnectionID: h.scope, Operation: "responses", BodyDigest: sha256.Sum256(body)}); err != nil {
+	attempt, err := dispatcher.Begin(ctx, h.journal, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: h.key.Provider, Model: h.model, ConnectionID: h.scope, Operation: "responses", BodyDigest: sha256.Sum256(body)})
+	if err != nil {
 		reject(w, 503, "journal_unavailable")
 		return
 	}
+	defer attempt.EndHTTP()
 	tok, err := h.manager.Access(ctx, h.key)
 	if err != nil || ctx.Err() != nil {
 		reject(w, 503, "credential_unavailable")
@@ -196,7 +199,7 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 		out.Header.Set("X-Grok-Req-Id", requestID())
 		out.Header.Set("X-Grok-Turn-Idx", strconv.FormatUint(h.sessions.next(session, fromInput), 10))
 	}
-	resp, err := h.transport.RoundTrip(out) // not Client.Do: never follow Location
+	resp, err := attempt.RoundTrip(h.transport, out)
 	if err != nil || resp == nil || resp.Body == nil {
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
@@ -265,6 +268,7 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	attempt.Completed(nil)
 	if !stream {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(terminal)

@@ -51,11 +51,11 @@ func buildVolceCoexistFixture(t *testing.T, tmp string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := []byte("return connectionRoutesWithSlots(log, chatTransport(), 30*time.Second, options.ModelAliases, slots, connections...)")
+	old := []byte("return routedConnectionRoutes(log, chatTransport(), 30*time.Second, options.ModelAliases, slots, nil, options, connections...)")
 	if bytes.Count(b, old) != 1 {
 		t.Fatal("native test seam moved")
 	}
-	replacement := bytes.Replace(b, old, []byte("return connectionRoutesWithSlots(log, volceFixtureTransport(), 30*time.Second, options.ModelAliases, slots, connections...)"), 1)
+	replacement := bytes.Replace(b, old, []byte("return routedConnectionRoutes(log, volceFixtureTransport(), 30*time.Second, options.ModelAliases, slots, nil, options, connections...)"), 1)
 	hook := `package singlepilot
 import ("context"; "crypto/tls"; "net"; "net/http"; "net/url"; "os"; "github.com/codeasier/go-router/internal/openaichat")
 func volceFixtureTransport() *http.Transport {
@@ -119,7 +119,7 @@ func testVolceChatAndEmbeddings(t *testing.T, stock string) {
 	observe := func(op, journal, model, connection string, body []byte, seen int32) {
 		t.Helper()
 		data, err := os.ReadFile(filepath.Join(journal, "dispatch-intents.v1"))
-		rows := bytes.Split(bytes.TrimSpace(data), []byte("\n"))
+		rows := journalIntentLines(t, data)
 		if err != nil || len(rows) != 1+int(seen) {
 			t.Error("upstream was called without exactly one durable intent")
 			return
@@ -297,7 +297,7 @@ func testVolceChatAndEmbeddings(t *testing.T, stock string) {
 			want int32
 		}{{cj, chat}, {ej, emb}} {
 			b, err := os.ReadFile(filepath.Join(row.dir, "dispatch-intents.v1"))
-			if err != nil || bytes.Count(b, []byte("\n")) != int(row.want)+1 || !volceMixedSanitized(b) {
+			if err != nil || len(journalIntentLines(t, b)) != int(row.want)+1 || !volceMixedSanitized(b) {
 				t.Fatal("incorrect durable intent total")
 			}
 		}

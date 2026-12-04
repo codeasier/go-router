@@ -34,7 +34,7 @@ func optionalUsage(u map[string]any) *map[string]any {
 	return &u
 }
 
-func serveEvents(ctx context.Context, w http.ResponseWriter, body io.Reader, decode decoder, model, id string, stream bool) {
+func serveEvents(ctx context.Context, w http.ResponseWriter, body io.Reader, decode decoder, model, id string, stream bool) bool {
 	sent := false
 	stamp := time.Now().Unix()
 	usage := map[string]any(nil)
@@ -142,19 +142,20 @@ func serveEvents(ctx context.Context, w http.ResponseWriter, body io.Reader, dec
 		return nil
 	})
 	if terminal && errors.Is(err, io.EOF) {
-		return
+		return true
 	}
 	if ctx.Err() != nil && sent {
-		return
+		return false
 	}
 	if !sent {
 		fail(w, status)
-		return
+		return false
 	}
 	// The HTTP success status cannot be replaced after a streamed chunk. End
 	// with a recognizable error, not a successful finish or [DONE].
 	_, _ = io.WriteString(w, "data: {\"error\":{\"type\":\"api_error\",\"message\":\"Trae stream not completed\"}}\n\n")
 	_ = http.NewResponseController(w).Flush()
+	return false
 }
 
 func frames(ctx context.Context, r io.Reader, emit func(string, []byte) error) error {

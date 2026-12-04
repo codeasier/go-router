@@ -108,7 +108,7 @@ func TestSyntheticActivationIsAllOrNothing(t *testing.T) {
 	}
 	journal, err := os.ReadFile(filepath.Join(dir, "dispatch-intents.v1"))
 	id := out.Header().Get("X-Request-ID")
-	if err != nil || id == "" || !strings.Contains(string(journal), id) || strings.Count(string(journal), "\n") != 2 ||
+	if err != nil || id == "" || !strings.Contains(string(journal), id) || strings.Count(string(journal), "\n") != 3 ||
 		strings.Contains(string(journal), "private synthetic input") || strings.Contains(string(journal), key) {
 		t.Fatal("expected exactly one matching intent and no sensitive input")
 	}

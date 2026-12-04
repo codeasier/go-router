@@ -264,6 +264,7 @@ with tempfile.TemporaryDirectory(prefix="go-router-accept-") as directory, conte
     assert id_a and id_b
     for journal, request_id in zip(journals, (id_a, id_b)):
         log = (journal / "dispatch-intents.v1").read_bytes()
-        assert len(log.splitlines()) == 2 and request_id.encode() in log
+        assert len(log.splitlines()) == 3 and request_id.encode() in log
+        assert b'"execution":"EXECUTED"' in log
         assert b"isolated fleet fixture" not in log
     print("PASS: retry converges, controller loss is independent, fresh rollback restores both models")

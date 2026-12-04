@@ -106,7 +106,8 @@ func observation(t *testing.T, c <-chan Observation) Observation {
 
 type recorderFunc func(attemptlog.Intent) error
 
-func (f recorderFunc) RecordIntent(in attemptlog.Intent) error { return f(in) }
+func (f recorderFunc) RecordIntent(in attemptlog.Intent) error        { return f(in) }
+func (f recorderFunc) RecordOutcome(string, attemptlog.Outcome) error { return nil }
 
 func TestDurableIntentPrecedesWireRequest(t *testing.T) {
 	j := durableLog(t)
