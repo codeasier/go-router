@@ -49,7 +49,7 @@ func (o codexOptions) login(flags *flag.FlagSet) error {
 	})
 }
 
-func prepareCodex(addr string, options codexOptions, chat singlepilot.Routes, aliases ...singlepilot.ChatAlias) (*server.Server, func(), error) {
+func prepareCodex(addr string, options codexOptions, chat singlepilot.Routes, obs nodeObservability, aliases ...singlepilot.ChatAlias) (*server.Server, func(), error) {
 	if options.directory == "" || options.journal == "" {
 		return nil, nil, errors.New("Codex serving requires both -codex-oauth-dir and -codex-journal")
 	}
@@ -57,7 +57,7 @@ func prepareCodex(addr string, options codexOptions, chat singlepilot.Routes, al
 	if err != nil {
 		return nil, nil, err
 	}
-	journal, err := attemptlog.Open(options.journal)
+	journal, err := attemptlog.OpenWithOptions(options.journal, obs.journalOptions())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -67,7 +67,7 @@ func prepareCodex(addr string, options codexOptions, chat singlepilot.Routes, al
 		cleanup()
 		return nil, nil, err
 	}
-	srv, err := server.NewLocalProvider(addr, routes)
+	srv, err := server.NewLocalProviderWithOptions(addr, routes, obs.listener())
 	if err != nil {
 		cleanup()
 		return nil, nil, err

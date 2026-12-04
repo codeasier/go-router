@@ -86,6 +86,14 @@ text, inferred totals, prices, billable units or client acknowledgements are
 stored. This settles an attempt's observed execution facts, not an account's
 invoice, quota or fleet-wide usage ledger.
 
+`Options.Observer`, when set, receives each durable intent and each durable
+final observation for metrics and structured logs
+([ADR 0006](../../docs/adr/0006-observability.md)). An observer must be
+concurrency-safe, must not block and must never influence dispatch, retry,
+fallback or settlement; it is notified only after the record is durable, and a
+panic in it is contained so the dispatch barrier and the final observation are
+unchanged. A nil observer is the default.
+
 An outcome write/sync/capacity failure fences new dispatch on that handle. A
 complete but unacknowledged append may recover as a final observation; a torn
 append fails recovery. Neither permits replay. Final observations share the

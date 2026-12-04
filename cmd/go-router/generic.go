@@ -19,12 +19,12 @@ type providerChatSettings struct {
 	maxInFlight      int
 }
 
-func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool, settings providerChatSettings, aliases ...singlepilot.ChatAlias) (*server.Server, func(), error) {
-	routes, cleanup, err := openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir, headersJSON, openCode, xaiOAuth, xaiResponses, settings, aliases...)
+func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool, settings providerChatSettings, obs nodeObservability, aliases ...singlepilot.ChatAlias) (*server.Server, func(), error) {
+	routes, cleanup, err := openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir, headersJSON, openCode, xaiOAuth, xaiResponses, settings, obs, aliases...)
 	if err != nil {
 		return nil, nil, err
 	}
-	srv, err := server.NewLocalProvider(addr, routes)
+	srv, err := server.NewLocalProviderWithOptions(addr, routes, obs.listener())
 	if err != nil {
 		cleanup()
 		return nil, nil, err
@@ -32,7 +32,7 @@ func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, regio
 	return srv, cleanup, nil
 }
 
-func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool, settings providerChatSettings, aliases ...singlepilot.ChatAlias) (singlepilot.Routes, func(), error) {
+func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool, settings providerChatSettings, obs nodeObservability, aliases ...singlepilot.ChatAlias) (singlepilot.Routes, func(), error) {
 	generic := provider != "" || models != "" || base != ""
 	native := volce != "" || xai != "" || xiaomi != "" || openCode.models != "" || xaiOAuth != nil
 	if xaiResponses && (xai == "" || xaiOAuth != nil) {
@@ -74,7 +74,7 @@ func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir st
 			return nil, nil, err
 		}
 	}
-	journal, err := attemptlog.Open(dir)
+	journal, err := attemptlog.OpenWithOptions(dir, obs.journalOptions())
 	if err != nil {
 		return nil, nil, err
 	}

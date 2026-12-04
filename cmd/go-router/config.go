@@ -59,6 +59,19 @@ func (c *localConfiguration) identity() (revision, digest string, ready bool) {
 	return current.Revision, current.Digest, current.Ready
 }
 
+// ready reports whether the published snapshot can serve inference. A missing
+// snapshot, an unpublished route set or a route set with no routable provider
+// all mean the node is not ready, independent of process liveness.
+func (c *localConfiguration) ready() (bool, string) {
+	if c == nil {
+		return false, "no node configuration"
+	}
+	if current := c.snapshotIdentity(c.active.Load()); !current.Ready {
+		return false, "provider configuration is missing or not routable"
+	}
+	return true, ""
+}
+
 func (c *localConfiguration) containsConfigSecret(value string) bool {
 	return (c.managementKey != "" && strings.Contains(value, c.managementKey)) ||
 		(c.writeKey != "" && strings.Contains(value, c.writeKey)) ||
@@ -161,7 +174,10 @@ func (c *localConfiguration) fence() {
 	}
 }
 
-func (c *localConfiguration) watch(ctx context.Context, signals <-chan os.Signal, logger *slog.Logger) {
+// watch reloads on SIGHUP. onResult, when set, receives every attempt's outcome
+// so the caller can publish readiness and reload metrics; a rejected reload
+// leaves the previously accepted snapshot serving.
+func (c *localConfiguration) watch(ctx context.Context, signals <-chan os.Signal, logger *slog.Logger, onResult func(changed bool, err error)) {
 	for ctx.Err() == nil {
 		select {
 		case <-ctx.Done():
@@ -174,6 +190,9 @@ func (c *localConfiguration) watch(ctx context.Context, signals <-chan os.Signal
 		changed, err := c.load(ctx)
 		if ctx.Err() != nil {
 			return
+		}
+		if onResult != nil {
+			onResult(changed, err)
 		}
 		switch {
 		case err != nil:

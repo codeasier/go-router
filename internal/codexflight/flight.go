@@ -73,16 +73,26 @@ func New(key oauthconnection.Key, model codexwire.Model, manager *oauthconnectio
 // streaming request delivers events to emit. The sink must honor ctx.
 // A recorded intent is not proof of remote acceptance, failure, or billing.
 func (b *Bridge) Dispatch(ctx context.Context, attemptID, sessionHint string, raw []byte, emit func(context.Context, codexwire.Event) error) (codexwire.Result, error) {
-	return b.dispatch(ctx, attemptID, sessionHint, raw, nil, nil, emit)
+	return b.dispatch(ctx, attemptID, attemptID, sessionHint, raw, nil, nil, emit)
 }
 
 // DispatchUpstream runs the pinned normalization path for the HTTP ingress.
 // The route still comes entirely from this bridge's immutable binding.
 func (b *Bridge) DispatchUpstream(ctx context.Context, attemptID string, raw []byte, opts codexwire.UpstreamOptions, streamReady func(), emit func(context.Context, codexwire.Event) error) (codexwire.Result, error) {
-	return b.dispatch(ctx, attemptID, "", raw, &opts, streamReady, emit)
+	return b.dispatch(ctx, attemptID, attemptID, "", raw, &opts, streamReady, emit)
 }
 
-func (b *Bridge) dispatch(ctx context.Context, attemptID, sessionHint string, raw []byte, opts *codexwire.UpstreamOptions, streamReady func(), emit func(context.Context, codexwire.Event) error) (final codexwire.Result, finalErr error) {
+// DispatchUpstreamRequest is DispatchUpstream with the node's own request
+// identifier, so an attempt record correlates with the HTTP request that caused
+// it. An empty requestID falls back to the attempt ID.
+func (b *Bridge) DispatchUpstreamRequest(ctx context.Context, requestID, attemptID string, raw []byte, opts codexwire.UpstreamOptions, streamReady func(), emit func(context.Context, codexwire.Event) error) (codexwire.Result, error) {
+	if requestID == "" {
+		requestID = attemptID
+	}
+	return b.dispatch(ctx, requestID, attemptID, "", raw, &opts, streamReady, emit)
+}
+
+func (b *Bridge) dispatch(ctx context.Context, requestID, attemptID, sessionHint string, raw []byte, opts *codexwire.UpstreamOptions, streamReady func(), emit func(context.Context, codexwire.Event) error) (final codexwire.Result, finalErr error) {
 	var zero codexwire.Result
 	if b == nil || b.manager == nil || ctx == nil {
 		return zero, ErrBinding
@@ -153,7 +163,7 @@ func (b *Bridge) dispatch(ctx context.Context, attemptID, sessionHint string, ra
 	}
 	// Before the credentialed dispatch, record the durable inference fence. Even a missing
 	// token may leave an intent; it cannot be interpreted as safe to replay.
-	attempt, err := dispatcher.Begin(ctx, b.journal, attemptlog.Intent{RequestID: attemptID, AttemptID: attemptID, Provider: b.key.Provider, Model: b.model.Upstream, ConnectionID: b.scopeID, Operation: operation, BodyDigest: sha256.Sum256(prepared.Body)})
+	attempt, err := dispatcher.Begin(ctx, b.journal, attemptlog.Intent{RequestID: requestID, AttemptID: attemptID, Provider: b.key.Provider, Model: b.model.Upstream, ConnectionID: b.scopeID, Operation: operation, BodyDigest: sha256.Sum256(prepared.Body)})
 	if err != nil {
 		return zero, err
 	}

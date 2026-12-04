@@ -68,7 +68,7 @@ type embeddingChatFlags struct {
 	settings                        providerChatSettings
 }
 
-func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags) (*server.Server, func(), error) {
+func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags, obs nodeObservability) (*server.Server, func(), error) {
 	if _, ok := os.LookupEnv("GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL"); ok {
 		return nil, nil, errors.New("Embeddings does not support the generic Chat strict proxy")
 	}
@@ -92,7 +92,7 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags
 		TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 10 * time.Second,
 		MaxResponseHeaderBytes: 32 << 10,
 	}
-	j, err := attemptlog.Open(o.journal)
+	j, err := attemptlog.OpenWithOptions(o.journal, obs.journalOptions())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -118,7 +118,7 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags
 			cleanup()
 			return nil, nil, errors.New("Chat and Embeddings require separate journals")
 		}
-		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, chat.volceModels, "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil, false, chat.settings, chat.aliases...)
+		routes, closeChat, err := openProviderChat(chat.provider, chat.models, chat.base, chat.volceModels, "", "", "", chat.journal, chat.headersJSON, openCodeGoFlags{}, nil, false, chat.settings, obs, chat.aliases...)
 		if err != nil {
 			cleanup()
 			return nil, nil, err
@@ -166,7 +166,7 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags
 	}
 	mux.HandleFunc("GET /v1/models", respond(map[string]any{"object": "list", "data": models}))
 	mux.HandleFunc("GET /readyz", respond(map[string]bool{"ready": true}))
-	s, err := server.NewLocalProvider(addr, mux)
+	s, err := server.NewLocalProviderWithOptions(addr, mux, obs.listener())
 	if err != nil {
 		cleanup()
 		return nil, nil, err

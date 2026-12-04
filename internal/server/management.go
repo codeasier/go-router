@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/codeasier/go-router/internal/adminapi"
+	"github.com/codeasier/go-router/internal/observability"
 )
 
 var (
@@ -29,16 +30,6 @@ const (
 // dataPlaneReady describes inference readiness, not process or management liveness.
 // Accepted metadata alone does not make the inference path routable.
 func dataPlaneReady() bool { return false }
-
-func handleReadyz(w http.ResponseWriter, _ *http.Request) {
-	ready := dataPlaneReady()
-	status := http.StatusOK
-	if !ready {
-		status = http.StatusServiceUnavailable
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, status, map[string]bool{"ready": ready})
-}
 
 type nodeStatus struct {
 	NodeID          string  `json:"node_id"`
@@ -71,6 +62,9 @@ type ManagementOptions struct {
 	Config *ManagementConfig
 	// Admin mounts the M3.3 admin API over a verified store.
 	Admin *adminapi.API
+	// Observability carries the shared metrics, access log, readiness and drain
+	// state. A nil value keeps the listener exactly as it was.
+	Observability *ListenerOptions
 }
 
 // NewManagement builds an optional read-only HTTP listener, independent of the
@@ -151,6 +145,12 @@ func newManagement(opts ManagementOptions) (*Server, error) {
 		if opts.Identity != nil {
 			current.Revision, current.Digest, current.Ready = opts.Identity()
 		}
+		if opts.Observability != nil && opts.Observability.Readiness != nil {
+			// Published readiness also covers drain state: an identity snapshot
+			// alone cannot report that the node stopped accepting work.
+			ready, _ := opts.Observability.Readiness.State()
+			current.Ready = current.Ready && ready
+		}
 		writeJSON(w, http.StatusOK, makeNodeStatus(opts.NodeID, current))
 	})
 
@@ -181,6 +181,9 @@ func newManagement(opts ManagementOptions) (*Server, error) {
 		mux := http.NewServeMux()
 		mux.HandleFunc(managementStatusPath, status)
 		s.Handler = mux
+	}
+	if opts.Observability != nil {
+		s.Handler = opts.Observability.wrap(observability.ListenerManagement, s.Handler)
 	}
 	return &Server{httpServer: s}, nil
 }

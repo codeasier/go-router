@@ -55,6 +55,9 @@ func run() int {
 	initProviderJournal := flag.String("init-provider-journal", "", "exclusively initialize a provider dispatch journal and exit")
 	var embeddings embeddingOptions
 	embeddings.flags(flag.CommandLine)
+	metricsAddr := flag.String("metrics-addr", "", "optional Prometheus metrics listener (numeric loopback address:port); serves /metrics and, with -pprof, /debug/pprof")
+	pprofEnabled := flag.Bool("pprof", false, "mount /debug/pprof on -metrics-addr; disabled by default")
+	drainTimeout := flag.Duration("drain-timeout", 10*time.Second, "graceful drain deadline for in-flight responses (1s to 10m)")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -126,11 +129,48 @@ func run() int {
 		logger.Error("admin store requires the management listener")
 		return 1
 	}
+	obs := newNodeObservability(logger)
+	if *pprofEnabled && *metricsAddr == "" {
+		logger.Error("pprof requires the metrics listener")
+		return 1
+	}
+	if *drainTimeout < time.Second || *drainTimeout > 10*time.Minute {
+		logger.Error("drain timeout must be between 1s and 10m")
+		return 1
+	}
+	var metricsServer *server.Server
+	if *metricsAddr != "" {
+		metricsOptions := server.MetricsOptions{Addr: *metricsAddr, Metrics: obs.metrics, Pprof: *pprofEnabled}
+		// Refuse a bad listener configuration before anything else is opened.
+		if err := server.ValidateMetricsOptions(metricsOptions); err != nil {
+			logger.Error("invalid metrics listener configuration", "err", err)
+			return 1
+		}
+		if port, ok := listenPort(*metricsAddr); ok {
+			if inferencePort, known := listenPort(*addr); known && inferencePort == port {
+				logger.Error("metrics listener must not reuse the inference port")
+				return 1
+			}
+			if *adminAddr != "" {
+				if adminPort, known := listenPort(*adminAddr); known && adminPort == port {
+					logger.Error("metrics listener must not reuse the management port")
+					return 1
+				}
+			}
+		}
+		built, err := server.NewMetricsListener(metricsOptions)
+		if err != nil {
+			logger.Error("invalid metrics listener configuration", "err", err)
+			return 1
+		}
+		metricsServer = built
+	}
 	var config *localConfiguration
 	if *configPath != "" {
 		config = newLocalConfiguration(*configPath, key)
 	}
-	inference := server.New(*addr)
+	inference := server.NewWithOptions(*addr, obs.listener())
+	providerMode := false
 	genericEnabled := *genericBase != "" || *genericProvider != "" || *genericModels != ""
 	nativeChatEnabled := *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *openCodeModels != ""
 	var protocolSet, admissionSet bool
@@ -199,12 +239,13 @@ func run() int {
 		return 1
 	}
 	if *managedVolce {
-		pilot, cleanup, err := prepareManagedVolce(*addr, *genericJournal, config, *chatMaxInFlight)
+		pilot, cleanup, err := prepareManagedVolce(*addr, *genericJournal, config, *chatMaxInFlight, obs)
 		if err != nil {
 			logger.Error("invalid managed VolceAPI configuration")
 			return 1
 		}
 		inference = pilot
+		providerMode = true
 		defer cleanup()
 	} else if codex.requested(flag.CommandLine) {
 		if *syntheticDir != "" || *configPath != "" || *adminAddr != "" || *nodeID != "" || embeddingsEnabled || flag.NArg() != 0 {
@@ -215,19 +256,20 @@ func run() int {
 		if genericEnabled || nativeChatEnabled || *xiaomiRegion != "" || *openCodeConnection != "" || *genericJournal != "" {
 			var cleanup func()
 			var err error
-			chat, cleanup, err = openProviderChat(*genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses, chatSettings, chatAliases.definitions...)
+			chat, cleanup, err = openProviderChat(*genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses, chatSettings, obs, chatAliases.definitions...)
 			if err != nil {
 				logger.Error("invalid provider Chat configuration", "err", err)
 				return 1
 			}
 			defer cleanup()
 		}
-		pilot, cleanup, err := prepareCodex(*addr, codex, chat, chatAliases.definitions...)
+		pilot, cleanup, err := prepareCodex(*addr, codex, chat, obs, chatAliases.definitions...)
 		if err != nil {
 			logger.Error("invalid Codex configuration", "err", err)
 			return 1
 		}
 		inference = pilot
+		providerMode = true
 		defer cleanup()
 	} else if embeddingsEnabled {
 		var chat *embeddingChatFlags
@@ -238,12 +280,13 @@ func run() int {
 				settings: chatSettings,
 			}
 		}
-		pilot, cleanup, err := prepareEmbeddings(*addr, embeddings, chat)
+		pilot, cleanup, err := prepareEmbeddings(*addr, embeddings, chat, obs)
 		if err != nil {
 			logger.Error("invalid Embeddings configuration", "err", err)
 			return 1
 		}
 		inference = pilot
+		providerMode = true
 		defer cleanup()
 	} else if genericEnabled || *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *xiaomiRegion != "" || *openCodeModels != "" || *openCodeConnection != "" || *genericJournal != "" {
 		if *syntheticDir != "" || *configPath != "" || *adminAddr != "" || *nodeID != "" {
@@ -252,18 +295,19 @@ func run() int {
 		}
 		// This executable has no trusted xAI OAuth provisioning/refresh adapter.
 		// Static xAI flags must never implicitly opt in to OAuth.
-		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses, chatSettings, chatAliases.definitions...)
+		pilot, cleanup, err := prepareProviderChat(*addr, *genericProvider, *genericModels, *genericBase, *volceModels, *xaiModels, *xiaomiModels, *xiaomiRegion, *genericJournal, headersJSON, openCodeGoFlags{models: *openCodeModels, connectionID: *openCodeConnection}, nil, *xaiResponses, chatSettings, obs, chatAliases.definitions...)
 		if err != nil {
 			logger.Error("invalid provider Chat configuration", "err", err)
 			return 1
 		}
 		inference = pilot
+		providerMode = true
 		defer cleanup()
 	}
 	if *syntheticDir != "" {
 		var cleanup func()
 		var err error
-		inference, cleanup, err = prepareSynthetic(*addr, *syntheticDir, config, logger)
+		inference, cleanup, err = prepareSynthetic(*addr, *syntheticDir, config, logger, obs)
 		if err != nil {
 			logger.Error("invalid synthetic configuration", "err", err)
 			return 1
@@ -285,14 +329,33 @@ func run() int {
 		}
 	}
 
+	switch {
+	case config != nil:
+		// Readiness follows the published snapshot: no routable provider
+		// configuration means the node is not ready, whatever the process state.
+		if ready, reason := config.ready(); ready {
+			obs.publishReadiness(true, "")
+		} else {
+			obs.publishReadiness(false, reason)
+		}
+	case providerMode:
+		// Flag-configured modes refuse to start on invalid configuration, so a
+		// running process has already proven routable routes.
+		obs.publishReadiness(true, "")
+	default:
+		obs.publishReadiness(false, "no provider configuration")
+	}
+
 	var management *server.Server
 	if *adminAddr != "" {
+		managementObservability := obs.listener()
 		opts := server.ManagementOptions{
-			Addr:        *adminAddr,
-			NodeID:      *nodeID,
-			Key:         key,
-			ServiceKeys: serviceKeys,
-			Identity:    config.identity,
+			Addr:          *adminAddr,
+			NodeID:        *nodeID,
+			Key:           key,
+			ServiceKeys:   serviceKeys,
+			Identity:      config.identity,
+			Observability: &managementObservability,
 		}
 		if *adminConfigWrite {
 			opts.WriteKey = config.writeKey
@@ -362,13 +425,29 @@ func run() int {
 	reloadCtx, stopReloading := context.WithCancel(ctx)
 	defer stopReloading()
 	if reloads != nil {
-		go config.watch(reloadCtx, reloads, logger)
+		go config.watch(reloadCtx, reloads, logger, func(changed bool, err error) {
+			result := "unchanged"
+			switch {
+			case err != nil:
+				result = "rejected"
+			case changed:
+				result = "applied"
+			}
+			if obs.metrics != nil {
+				obs.metrics.ObserveConfigReload(result)
+			}
+			if ready, reason := config.ready(); ready {
+				obs.publishReadiness(true, "")
+			} else {
+				obs.publishReadiness(false, reason)
+			}
+		})
 	}
 	logger.Info("starting go-router", "addr", *addr, "version", version.Version)
-	if err := serve(ctx, servers, func() {
+	if err := serve(ctx, servers, metricsServer, func() {
 		stopReloading()
 		config.fence()
-	}); err != nil {
+	}, obs, *drainTimeout); err != nil {
 		logger.Error("server failed", "err", err)
 		return 1
 	}
@@ -376,10 +455,17 @@ func run() int {
 	return 0
 }
 
-func serve(ctx context.Context, servers []*server.Server, beforeDrain func()) error {
-	errCh := make(chan error, len(servers))
+// serve runs every listener and drains them together. A drain gates new requests
+// and flips readiness before any listener closes, so an in-flight response is
+// never truncated: Shutdown waits for it up to drainTimeout. The metrics
+// listener closes last so a scraper can observe the drain itself.
+func serve(ctx context.Context, servers []*server.Server, metricsServer *server.Server, beforeDrain func(), obs nodeObservability, drainTimeout time.Duration) error {
+	errCh := make(chan error, len(servers)+1)
 	for _, srv := range servers {
 		go func() { errCh <- srv.ListenAndServe() }()
+	}
+	if metricsServer != nil {
+		go func() { errCh <- metricsServer.ListenAndServe() }()
 	}
 
 	var failure error
@@ -392,10 +478,30 @@ func serve(ctx context.Context, servers []*server.Server, beforeDrain func()) er
 	}
 
 	beforeDrain()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	obs.beginDrain()
+	started := time.Now()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), drainTimeout)
 	defer cancel()
+	// Drain every listener concurrently. One shared deadline must not let a slow
+	// inference stream consume the whole budget and truncate a management reply.
+	results := make(chan error, len(servers))
 	for _, srv := range servers {
-		failure = errors.Join(failure, srv.Shutdown(shutdownCtx))
+		go func(s *server.Server) { results <- s.Shutdown(shutdownCtx) }(srv)
+	}
+	forced := false
+	for range servers {
+		if err := <-results; err != nil {
+			failure = errors.Join(failure, err)
+			if errors.Is(err, context.DeadlineExceeded) {
+				forced = true
+			}
+		}
+	}
+	obs.observeDrain(time.Since(started), forced)
+	if metricsServer != nil {
+		metricsCtx, cancelMetrics := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancelMetrics()
+		failure = errors.Join(failure, metricsServer.Shutdown(metricsCtx))
 	}
 	return failure
 }

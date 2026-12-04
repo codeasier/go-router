@@ -35,6 +35,9 @@ type Options struct {
 	MaxSegments  int
 	BatchSize    int
 	BatchWindow  time.Duration
+	// Observer, when set, receives durable records for metrics and logs. It
+	// never influences dispatch; see Observer.
+	Observer Observer
 }
 
 func (o Options) limits() (Options, error) {
@@ -378,7 +381,11 @@ func writeSync(w syncWriter, line []byte) bool {
 // to proceed to transport once. After any ambiguous write or sync the handle
 // fails closed; opening the file again recovers records without resending.
 func (j *Journal) RecordIntent(in Intent) error {
-	return j.enqueue(&pendingIntent{intent: in, done: make(chan error, 1)})
+	err := j.enqueue(&pendingIntent{intent: in, done: make(chan error, 1)})
+	if err == nil {
+		j.notifyIntent(in)
+	}
+	return err
 }
 
 func (j *Journal) enqueue(pending *pendingIntent) error {

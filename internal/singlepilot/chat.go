@@ -18,6 +18,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/catalog"
 	"github.com/codeasier/go-router/internal/dispatcher"
+	"github.com/codeasier/go-router/internal/observability"
 	"github.com/codeasier/go-router/internal/openaichat"
 	codec "github.com/codeasier/go-router/internal/protocol"
 	"github.com/codeasier/go-router/internal/routing"
@@ -599,11 +600,20 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 				reject(w, 503, "could not allocate request ID")
 				return
 			}
-			id := hex.EncodeToString(nonce[:])
+			attemptID := hex.EncodeToString(nonce[:])
+			// One request may attempt several targets. The request ID stays the
+			// node's own identifier for the whole chain so logs and journal
+			// records correlate, while every attempt keeps a unique ID. Without a
+			// request-scoped identifier (a handler built outside the instrumented
+			// listener) both stay the same, as before.
+			requestID := observability.RequestID(r.Context())
+			if requestID == "" {
+				requestID = attemptID
+			}
 			if ctx.Err() != nil {
 				return
 			}
-			attempt, err := dispatcher.Begin(ctx, log, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: model.ProviderID,
+			attempt, err := dispatcher.Begin(ctx, log, attemptlog.Intent{RequestID: requestID, AttemptID: attemptID, Provider: model.ProviderID,
 				Model: model.ID, ConnectionID: connection.connectionID(), Operation: target, BodyDigest: request.BodyDigest()})
 			if err != nil {
 				reject(w, 503, "dispatch journal unavailable")

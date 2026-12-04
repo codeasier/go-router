@@ -16,12 +16,12 @@ const (
 	volceRef       = "local-volceapi"
 )
 
-func prepareManagedVolce(addr, dir string, config *localConfiguration, maxInFlight int) (*server.Server, func(), error) {
-	srv, err := server.NewLocalProvider(addr, http.HandlerFunc(config.serveActive))
+func prepareManagedVolce(addr, dir string, config *localConfiguration, maxInFlight int, obs nodeObservability) (*server.Server, func(), error) {
+	srv, err := server.NewLocalProviderWithOptions(addr, http.HandlerFunc(config.serveActive), obs.listener())
 	if err != nil {
 		return nil, nil, err
 	}
-	journal, err := attemptlog.Open(dir)
+	journal, err := attemptlog.OpenWithOptions(dir, obs.journalOptions())
 	if err != nil {
 		return nil, nil, err
 	}

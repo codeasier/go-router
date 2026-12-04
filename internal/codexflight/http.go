@@ -19,6 +19,7 @@ import (
 	"github.com/codeasier/go-router/internal/codexcatal"
 	"github.com/codeasier/go-router/internal/codexwire"
 	"github.com/codeasier/go-router/internal/oauthconnection"
+	"github.com/codeasier/go-router/internal/observability"
 	"github.com/codeasier/go-router/internal/protocol"
 	"github.com/codeasier/go-router/internal/singlepilot"
 )
@@ -250,7 +251,7 @@ func serveCodex(w http.ResponseWriter, r *http.Request, bridge *Bridge, raw []by
 		writeFailed = err != nil
 		return err
 	}
-	result, err := bridge.DispatchUpstream(r.Context(), id, raw, opts, refreshWriteDeadline, emit)
+	result, err := bridge.DispatchUpstreamRequest(r.Context(), observability.RequestID(r.Context()), id, raw, opts, refreshWriteDeadline, emit)
 	if r.Context().Err() != nil || writeFailed {
 		return
 	}

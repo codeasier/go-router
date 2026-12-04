@@ -74,5 +74,8 @@ func (j *Journal) RecordOutcome(id string, outcome Outcome) error {
 		j.failed = true
 		j.mu.Unlock()
 	}
+	if err == nil {
+		j.notifyOutcome(id, outcome)
+	}
 	return err
 }

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/codeasier/go-router/internal/observability"
 	"github.com/codeasier/go-router/internal/version"
 )
 
@@ -16,15 +17,25 @@ type Server struct {
 
 // New builds a server listening on addr.
 func New(addr string) *Server {
+	return newDefault(addr, ListenerOptions{})
+}
+
+// NewWithOptions is New with shared observability state. Without a published
+// readiness source this listener stays unready: it advertises no provider.
+func NewWithOptions(addr string, opts ListenerOptions) *Server {
+	return newDefault(addr, opts)
+}
+
+func newDefault(addr string, opts ListenerOptions) *Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealthz)
-	mux.HandleFunc("GET /readyz", handleReadyz)
+	mux.HandleFunc("GET /readyz", readinessHandler(opts.Readiness))
 	mux.HandleFunc("GET /v1/models", handleModels)
 
 	return &Server{
 		httpServer: &http.Server{
 			Addr:              addr,
-			Handler:           mux,
+			Handler:           opts.wrap(observability.ListenerInference, mux),
 			ReadHeaderTimeout: 5 * time.Second,
 		},
 	}

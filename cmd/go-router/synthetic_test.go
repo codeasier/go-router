@@ -20,14 +20,14 @@ func TestSyntheticPreparationRequiresExplicitLocalMode(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	path := filepath.Join(t.TempDir(), "missing")
 	for _, addr := range []string{":20128", "0.0.0.0:20128", "localhost:20128", "127.0.0.1:0", "[::1%lo]:20128"} {
-		if _, _, err := prepareSynthetic(addr, path, newLocalConfiguration("unused", ""), logger); err == nil {
+		if _, _, err := prepareSynthetic(addr, path, newLocalConfiguration("unused", ""), logger, nodeObservability{}); err == nil {
 			t.Fatalf("accepted unsafe listener %q", addr)
 		}
 	}
-	if _, _, err := prepareSynthetic("127.0.0.1:20128", path, nil, logger); err == nil {
+	if _, _, err := prepareSynthetic("127.0.0.1:20128", path, nil, logger, nodeObservability{}); err == nil {
 		t.Fatal("accepted missing config")
 	}
-	if _, _, err := prepareSynthetic("127.0.0.1:20128", path, newLocalConfiguration("unused", ""), logger); err == nil {
+	if _, _, err := prepareSynthetic("127.0.0.1:20128", path, newLocalConfiguration("unused", ""), logger, nodeObservability{}); err == nil {
 		t.Fatal("silently initialized an unavailable journal")
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -55,7 +55,7 @@ func TestSyntheticActivationIsAllOrNothing(t *testing.T) {
 	config := newLocalConfiguration(path, key)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	const addr = "127.0.0.1:20128"
-	srv, closeFixture, err := prepareSynthetic(addr, dir, config, logger)
+	srv, closeFixture, err := prepareSynthetic(addr, dir, config, logger, nodeObservability{})
 	if err != nil {
 		t.Fatal(err)
 	}

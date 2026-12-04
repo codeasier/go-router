@@ -114,8 +114,13 @@ by these tests.
 - #16: the minimal admin API is implemented locally as an opt-in, loopback-only
   listener surface and is not deployed. Provider-node and other configuration
   writes, secret rotation, key distribution and retention policy remain open.
-- #2/#17/#18: ingress authentication/config completion, observability, packaging
-  and full security review.
+- #17: observability and operations are implemented locally and not deployed:
+  a dependency-free Prometheus exposition on an opt-in loopback metrics listener
+  (`-metrics-addr`, optional `-pprof`), locally allocated request IDs with
+  structured access and attempt logs, a liveness/readiness split where readiness
+  follows the published provider configuration and a drain that gates new work
+  without truncating in-flight responses. Ingress authentication (#2), packaging
+  and the full security review (#18) remain open.
 - #7/#24/#25/#26: formal performance, full parity, soak and staged cutover/rollback.
 - Fleet pilot: authenticated cross-host identity, controller publication,
   partial apply/reconciliation, ingress drain and usage/quota aggregation.
