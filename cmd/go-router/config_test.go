@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/codeasier/go-router/internal/nodeconfig"
 	"github.com/codeasier/go-router/internal/server"
@@ -156,9 +157,9 @@ func TestCanceledConfigurationDoesNotPublish(t *testing.T) {
 
 func TestServeFencesBeforeReturningFromBindFailure(t *testing.T) {
 	fenced := false
-	err := serve(context.Background(), []*server.Server{server.New("127.0.0.1:65536")}, func() {
+	err := serve(context.Background(), []*server.Server{server.New("127.0.0.1:65536")}, nil, func() {
 		fenced = true
-	})
+	}, nodeObservability{}, 10*time.Second)
 	if err == nil || !fenced {
 		t.Fatalf("bind failure did not run the reload fence")
 	}

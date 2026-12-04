@@ -23,6 +23,7 @@ import (
 	"github.com/codeasier/go-router/internal/catalog"
 	"github.com/codeasier/go-router/internal/chatwire"
 	"github.com/codeasier/go-router/internal/dispatcher"
+	"github.com/codeasier/go-router/internal/observability"
 )
 
 const (
@@ -175,8 +176,12 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 	// keys), follow redirects, or let the transport reconstruct the POST.
 	request.GetBody = nil
 	request.Header.Set("Content-Type", "application/json")
+	requestID := observability.RequestID(ctx)
+	if requestID == "" {
+		requestID = rand.Text()
+	}
 	intent := attemptlog.Intent{
-		RequestID:    rand.Text(),
+		RequestID:    requestID,
 		AttemptID:    rand.Text(),
 		Provider:     model.ProviderID,
 		Model:        model.ID,

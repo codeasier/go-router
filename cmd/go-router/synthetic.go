@@ -13,15 +13,15 @@ import (
 
 // Prepare the fixed peer and journal once, not per reload. A candidate's
 // registry and routes are published together only after validation succeeds.
-func prepareSynthetic(addr, dir string, config *localConfiguration, logger *slog.Logger) (*server.Server, func(), error) {
+func prepareSynthetic(addr, dir string, config *localConfiguration, logger *slog.Logger, obs nodeObservability) (*server.Server, func(), error) {
 	if config == nil {
 		return nil, nil, errors.New("synthetic mode requires a local configuration")
 	}
-	srv, err := server.NewLocalSynthetic(addr, http.HandlerFunc(config.serveActive))
+	srv, err := server.NewLocalSyntheticWithOptions(addr, http.HandlerFunc(config.serveActive), obs.listener())
 	if err != nil {
 		return nil, nil, err
 	}
-	journal, err := attemptlog.Open(dir)
+	journal, err := attemptlog.OpenWithOptions(dir, obs.journalOptions())
 	if err != nil {
 		return nil, nil, errors.New("synthetic journal unavailable")
 	}

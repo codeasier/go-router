@@ -51,7 +51,8 @@ internal/stream/        SSE parsing/framing and client protocol projection
 internal/usage/         usage normalization and quality/coverage
 internal/store/         SQLite persistence and migrations
 internal/import9r/      read-only 9router import (M3.2)
-internal/observability/ logs, metrics, tracing, pprof
+internal/observability/ log plumbing, metrics, readiness, drain (M3.4; no tracing yet)
+internal/server/          listeners, including the opt-in /metrics and /debug/pprof routes
 internal/version/       build metadata
 ```
 

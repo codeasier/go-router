@@ -25,6 +25,7 @@ import (
 	"github.com/codeasier/go-router/internal/chatwire"
 	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/embeddingwire"
+	"github.com/codeasier/go-router/internal/observability"
 )
 
 // Route describes one exact public model and one upstream mapping, not a
@@ -231,7 +232,13 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	idbuf := [16]byte{}
 	rand.Read(idbuf[:])
 	id := hex.EncodeToString(idbuf[:])
-	attempt, err := dispatcher.Begin(ctx, f, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: f.provider, Model: f.model, ConnectionID: f.connection, Operation: "embeddings", BodyDigest: sha256.Sum256(body)})
+	// Correlate with the node's request identifier when the listener provides
+	// one; a handler built outside it keeps the previous single identifier.
+	requestID := observability.RequestID(ctx)
+	if requestID == "" {
+		requestID = id
+	}
+	attempt, err := dispatcher.Begin(ctx, f, attemptlog.Intent{RequestID: requestID, AttemptID: id, Provider: f.provider, Model: f.model, ConnectionID: f.connection, Operation: "embeddings", BodyDigest: sha256.Sum256(body)})
 	if err != nil {
 		failure(w, 503, "embedding journal unavailable")
 		return
