@@ -4,9 +4,11 @@ Scope is M3.1 ([#14](https://github.com/codeasier/go-router/issues/14)) plus
 the M3.2 ([#15](https://github.com/codeasier/go-router/issues/15)) repository
 layer: the driver decision, the schema, a versioned migration framework and
 typed, validated repositories. The read-only 9router import lives in
-[import9r](../import9r/README.md); the admin API is M3.3. Nothing here is wired
-into the gateway yet, so no inference path, flag or deployed binary changes
-with it.
+[import9r](../import9r/README.md) and the minimal admin API in
+[adminapi](../adminapi/README.md) (M3.3). The store is reachable only through
+the opt-in `-admin-store` flag on the loopback management listener: no
+inference path reads or writes it, and without that flag no route, default or
+deployed behavior changes.
 
 ## Driver
 
@@ -102,6 +104,15 @@ unique target. `Create` returns `ErrExists` on a collision, `Update` and
 `Delete` return `ErrNotFound`; `Equal` compares semantic content and ignores
 timestamps, which is what makes an import idempotent.
 
+`Repos.UsageSummary` aggregates `usage_events` for one window. A counter missing
+from any contributing event, or a sum that would overflow int64, stays unknown
+instead of becoming a lower bound. Timestamps are compared after parsing,
+because RFC3339 text with mixed fractional precision does not sort
+chronologically, so the read is an ordered scan of the table bounded by
+`MaxUsageScannedRows` and by `MaxUsageGroups`; `Truncated` reports either limit,
+and `Unparsable` counts rows whose `occurred_at` is not RFC3339. A writer that
+normalizes `occurred_at` is what would let this become an indexed range read.
+
 ## Foreign databases
 
 `OpenForeign` opens a database this package does not own, strictly read-only
@@ -112,6 +123,6 @@ produced with `VACUUM INTO`; a WAL database opened read-only needs its
 
 ## Not included
 
-- Admin API, secret rotation, key distribution, retention or archival policy.
+- Secret rotation, key distribution, retention or archival policy.
 - Import of connection models, usage history or service keys.
-- Any change to the running gateway.
+- Any change to a deployed gateway: the admin API is opt-in and off by default.

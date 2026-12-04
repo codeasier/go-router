@@ -44,11 +44,14 @@ var (
 // NewManagementWithConfig opts in to validation and application on the
 // loopback management listener. Both operations require a distinct write key.
 func NewManagementWithConfig(addr, nodeID, key, writeKey string, identity func() (string, string, bool), ops ManagementConfig) (*Server, error) {
-	return newManagement(addr, nodeID, key, writeKey, identity, &ops)
+	return newManagement(ManagementOptions{Addr: addr, NodeID: nodeID, Key: key, WriteKey: writeKey, Identity: identity, Config: &ops})
 }
 
-func (ops ManagementConfig) handler(nodeID string, auth managementAuth, status http.HandlerFunc) http.HandlerFunc {
-	validate := auth.require(http.MethodPost, true, func(w http.ResponseWriter, r *http.Request) {
+// routes returns the two write-authorized configuration handlers. The caller
+// owns path matching so the same endpoints can share a dispatcher with the
+// admin API.
+func (ops ManagementConfig) routes(nodeID string, auth managementAuth) (validate, apply http.HandlerFunc) {
+	validate = auth.require(http.MethodPost, true, func(w http.ResponseWriter, r *http.Request) {
 		src, ok := readConfigArtifact(w, r)
 		if !ok {
 			return
@@ -67,7 +70,7 @@ func (ops ManagementConfig) handler(nodeID string, auth managementAuth, status h
 		}
 		writeJSON(w, http.StatusOK, result)
 	})
-	apply := auth.require(http.MethodPut, true, func(w http.ResponseWriter, r *http.Request) {
+	apply = auth.require(http.MethodPut, true, func(w http.ResponseWriter, r *http.Request) {
 		values := r.Header.Values(managementExpectedRevision)
 		if len(values) != 1 || !nodeconfig.ValidRevision(values[0]) {
 			http.Error(w, "invalid expected revision", http.StatusBadRequest)
@@ -84,21 +87,7 @@ func (ops ManagementConfig) handler(nodeID string, auth managementAuth, status h
 		}
 		writeJSON(w, http.StatusOK, makeNodeStatus(nodeID, identity))
 	})
-
-	// Match literal paths without ServeMux's cleaning redirects or aliases.
-	return func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.EscapedPath() {
-		case managementStatusPath:
-			status(w, r)
-		case managementConfigValidatePath:
-			validate(w, r)
-		case managementConfigPath:
-			apply(w, r)
-		default:
-			w.Header().Set("Cache-Control", "no-store")
-			http.NotFound(w, r)
-		}
-	}
+	return validate, apply
 }
 
 func readConfigArtifact(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
