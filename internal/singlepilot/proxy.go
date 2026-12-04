@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/codeasier/go-router/internal/netpolicy"
 )
 
 var errStrictProxy = errors.New("invalid generic Chat strict proxy configuration")
@@ -20,12 +22,22 @@ var errStrictProxy = errors.New("invalid generic Chat strict proxy configuration
 const strictProxySetupTimeout = 10 * time.Second
 const strictProxyMaxConnections = 16
 
-func chatTransport() *http.Transport {
+// baseChatTransport is the direct upstream transport before any destination
+// policy: no proxy, no redirect following, full TLS verification.
+func baseChatTransport() *http.Transport {
 	return &http.Transport{
 		DisableKeepAlives: true, DisableCompression: true,
 		TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 10 * time.Second,
 		MaxResponseHeaderBytes: 32 << 10,
 	}
+}
+
+// chatTransport is the direct upstream transport under one destination policy:
+// every address a host resolves to must be permitted, and the connection is
+// made to an address that policy checked. Connect time is bounded so a
+// blackholed destination cannot hold a request open.
+func chatTransport(policy netpolicy.Policy) *http.Transport {
+	return policy.Apply(baseChatTransport(), &net.Dialer{Timeout: 10 * time.Second})
 }
 
 // NewWithStrictProxy selects an operator-configured, anonymous HTTP(S) CONNECT
@@ -41,7 +53,10 @@ type strictProxyTransport struct {
 }
 
 func newStrictProxyTransport(origin *url.URL, timeout time.Duration) strictProxyTransport {
-	t := chatTransport()
+	// The proxy is an operator-selected hop and may legitimately be loopback,
+	// so no destination policy applies to dialling it. The upstream itself is
+	// still checked when the connection is configured.
+	t := baseChatTransport()
 	t.Proxy = http.ProxyURL(origin)
 	t.DialContext = dialStrictProxy
 	// A tunnel belongs to a single request; never let a multiplexed pool reuse

@@ -18,6 +18,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/catalog"
 	"github.com/codeasier/go-router/internal/dispatcher"
+	"github.com/codeasier/go-router/internal/netpolicy"
 	"github.com/codeasier/go-router/internal/observability"
 	"github.com/codeasier/go-router/internal/openaichat"
 	codec "github.com/codeasier/go-router/internal/protocol"
@@ -51,7 +52,11 @@ func (r *routeSnapshot) Models() []catalog.Model { return r.registry.List() }
 // New serves one operator-configured Chat connection with an immutable catalog
 // and no fallback or retry. The caller owns the listener and journal lifetime.
 func New(provider string, names []string, baseURL, key string, log journal) (http.Handler, error) {
-	return routes(provider, names, baseURL, key, log, chatTransport(), 30*time.Second)
+	configured, err := NewConfigured(provider, names, baseURL, key, log, ChatOptions{})
+	if err != nil {
+		return nil, err
+	}
+	return configured, nil
 }
 
 // ChatOptions is an explicit operator snapshot. A nil value leaves its
@@ -62,6 +67,10 @@ type ChatOptions struct {
 	ModelAliases     []ChatAlias
 	UpstreamProtocol string
 	MaxInFlight      int
+	// AllowPrivateUpstream permits a loopback, private, link-local, shared,
+	// reserved or multicast upstream. It exists for local development and
+	// tests; the default refuses every non-public destination.
+	AllowPrivateUpstream bool
 }
 
 func (ChatOptions) String() string   { return "generic Chat options (redacted)" }
@@ -70,6 +79,13 @@ func (ChatOptions) GoString() string { return "generic Chat options (redacted)" 
 // NewConfigured selects headers and transport for the same fixed Chat
 // connection. No request, model or client header may modify these options.
 func NewConfigured(provider string, names []string, baseURL, key string, log journal, options ChatOptions) (Routes, error) {
+	// The upstream is operator-supplied, so its destination is checked before
+	// anything is opened. A strict proxy resolves the upstream itself, which is
+	// why this check must not depend on the transport.
+	policy := netpolicy.Policy{AllowPrivate: options.AllowPrivateUpstream}
+	if err := policy.CheckBaseURL(baseURL); err != nil {
+		return nil, err
+	}
 	c, err := GenericWithProtocol(provider, names, baseURL, key, options.UpstreamProtocol, options.HeadersJSON)
 	if err != nil {
 		return nil, err
@@ -82,7 +98,7 @@ func NewConfigured(provider string, names []string, baseURL, key string, log jou
 		}
 		transport = newStrictProxyTransport(proxy, strictProxySetupTimeout)
 	} else {
-		transport = chatTransport()
+		transport = chatTransport(policy)
 	}
 	slots, err := admissionSlots(options.MaxInFlight)
 	if err != nil {
@@ -257,12 +273,12 @@ func (c Connection) prepareChat(model string, input *openaichat.ParsedRequest, h
 }
 
 func NewConnections(log journal, connections ...Connection) (Routes, error) {
-	return connectionRoutes(log, chatTransport(), 30*time.Second, connections...)
+	return connectionRoutes(log, chatTransport(netpolicy.Policy{}), 30*time.Second, connections...)
 }
 
 // NewConnectionsWithAliases adds a Chat-only lookup over immutable connections.
 func NewConnectionsWithAliases(log journal, aliases []ChatAlias, connections ...Connection) (Routes, error) {
-	return connectionRoutesWithAliases(log, chatTransport(), 30*time.Second, aliases, connections...)
+	return connectionRoutesWithAliases(log, chatTransport(netpolicy.Policy{}), 30*time.Second, aliases, connections...)
 }
 
 // RouteOptions is an immutable operator snapshot. Combos publish ordered
@@ -274,6 +290,10 @@ type RouteOptions struct {
 	ModelAliases []ChatAlias
 	Combos       []routing.Combo
 	Observe      func(routing.Summary)
+	// AllowPrivateUpstream permits a non-public upstream destination. Native
+	// connections use fixed public providers, so this only matters when an
+	// operator-supplied generic connection shares the snapshot.
+	AllowPrivateUpstream bool
 }
 
 // NewConnectionsWithOptions shares one admission bound across all selected routes.
@@ -282,7 +302,7 @@ func NewConnectionsWithOptions(log journal, options RouteOptions, connections ..
 	if err != nil {
 		return nil, err
 	}
-	return routedConnectionRoutes(log, chatTransport(), 30*time.Second, options.ModelAliases, slots, nil, options, connections...)
+	return routedConnectionRoutes(log, chatTransport(netpolicy.Policy{AllowPrivate: options.AllowPrivateUpstream}), 30*time.Second, options.ModelAliases, slots, nil, options, connections...)
 }
 
 const DefaultMaxInFlight = 16

@@ -101,7 +101,7 @@ func TestGenericResponsesStockExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := []string{"SSL_CERT_FILE=" + cert, "SSL_CERT_DIR=" + tmp, "GO_ROUTER_GENERIC_CHAT_KEY=" + key, `GO_ROUTER_GENERIC_CHAT_HEADERS_JSON={"X-Tenant":"bound-connection"}`}
-	args := []string{"-generic-chat-provider", "custom", "-generic-chat-models", "fixture", "-generic-chat-base-url", origin.URL + "/custom/v2", "-generic-chat-protocol", "responses", "-generic-chat-journal", journal, "-chat-max-in-flight", strconv.Itoa(limit)}
+	args := []string{"-generic-chat-provider", "custom", "-generic-chat-models", "fixture", "-generic-chat-base-url", origin.URL + "/custom/v2", "-generic-chat-protocol", "responses", "-generic-chat-journal", journal, "-chat-max-in-flight", strconv.Itoa(limit), "-allow-private-upstreams"}
 	for _, extra := range [][]string{{"-generic-chat-protocol", ""}, {"-generic-chat-protocol", "auto"}, {"-generic-chat-protocol", "messages"}, {"-chat-max-in-flight", "0"}, {"-chat-max-in-flight", "16385"}} {
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		cmd := exec.CommandContext(ctx, bin, append(append([]string{"-addr", "127.0.0.1:20199"}, args...), extra...)...)

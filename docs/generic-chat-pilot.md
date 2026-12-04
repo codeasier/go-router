@@ -4,6 +4,12 @@ This is a loopback-only pilot for an operator-configured OpenAI-compatible conne
 
 Use a trusted local host. Loopback and exact Host checks are not user authentication; do not publish this pilot through a reverse proxy. Each configured connection uses its own HTTPS origin and path with normal TLS verification. The inlet cannot choose the upstream. The pilot does not use ambient proxy settings, follow redirects, or replay an attempt.
 
+## Upstream destination policy
+
+An operator-supplied base URL must resolve only to public addresses. Loopback, private, link-local, carrier-grade NAT, multicast and reserved destinations — including the metadata addresses `169.254.169.254` and `100.100.100.200`, and the same addresses reached through IPv4-mapped, 6to4 or NAT64 forms — are refused before the journal is opened. A name is resolved again for every connection and every resolved address must be permitted, so a name that is rebound to an internal address afterwards is refused too; the connection is then made to an address the policy checked. A refusal reports a reason class and never the host or URL. This applies in strict proxy mode as well, because the proxy resolves the upstream itself.
+
+For a local development or test upstream, add `-allow-private-upstreams`. It requires an operator-configured base URL, permits every internal class, and must not be used where the configuration is not fully trusted. See [ADR 0007](adr/0007-outbound-destination-policy.md) and `internal/netpolicy/README.md`.
+
 ```sh
 mkdir -m 700 "$HOME/go-router-chat-journal"
 go-router -init-generic-chat-journal "$HOME/go-router-chat-journal"

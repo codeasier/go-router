@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/codeasier/go-router/internal/attemptlog"
+	"github.com/codeasier/go-router/internal/netpolicy"
 	"github.com/codeasier/go-router/internal/server"
 	"github.com/codeasier/go-router/internal/singlepilot"
 )
@@ -17,6 +18,9 @@ type openCodeGoFlags struct {
 type providerChatSettings struct {
 	upstreamProtocol string
 	maxInFlight      int
+	// allowPrivateUpstream permits a non-public upstream destination. It is a
+	// development and test switch, never a default.
+	allowPrivateUpstream bool
 }
 
 func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, region, dir string, headersJSON *string, openCode openCodeGoFlags, xaiOAuth *operatorXAIOAuth, xaiResponses bool, settings providerChatSettings, obs nodeObservability, aliases ...singlepilot.ChatAlias) (*server.Server, func(), error) {
@@ -53,13 +57,20 @@ func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir st
 	if generic && (provider == "" || models == "" || base == "") {
 		return nil, nil, errors.New("generic Chat requires provider, models and endpoint")
 	}
+	if generic {
+		// The endpoint is operator-supplied: refuse a non-public destination
+		// before a journal is opened or a listener is bound.
+		if err := (netpolicy.Policy{AllowPrivate: settings.allowPrivateUpstream}).CheckBaseURL(base); err != nil {
+			return nil, nil, err
+		}
+	}
 	if !generic && headersJSON != nil {
 		return nil, nil, errors.New("outbound headers require a generic Chat connection")
 	}
 	if !generic && settings.upstreamProtocol != "" {
 		return nil, nil, errors.New("generic upstream protocol requires a generic connection")
 	}
-	options := singlepilot.ChatOptions{HeadersJSON: headersJSON, ModelAliases: aliases, UpstreamProtocol: settings.upstreamProtocol, MaxInFlight: settings.maxInFlight}
+	options := singlepilot.ChatOptions{HeadersJSON: headersJSON, ModelAliases: aliases, UpstreamProtocol: settings.upstreamProtocol, MaxInFlight: settings.maxInFlight, AllowPrivateUpstream: settings.allowPrivateUpstream}
 	if proxy, configured := os.LookupEnv("GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL"); configured {
 		if native {
 			return nil, nil, errors.New("the generic strict proxy cannot be combined with a native Chat connection")
@@ -126,7 +137,7 @@ func openProviderChat(provider, models, base, volce, xai, xiaomi, region, dir st
 			}
 			connections = append(connections, c)
 		}
-		routes, err = singlepilot.NewConnectionsWithOptions(journal, singlepilot.RouteOptions{ModelAliases: aliases, MaxInFlight: settings.maxInFlight}, connections...)
+		routes, err = singlepilot.NewConnectionsWithOptions(journal, singlepilot.RouteOptions{ModelAliases: aliases, MaxInFlight: settings.maxInFlight, AllowPrivateUpstream: settings.allowPrivateUpstream}, connections...)
 	}
 	if err != nil {
 		closeJournal()

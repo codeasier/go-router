@@ -51,15 +51,15 @@ func buildVolceCoexistFixture(t *testing.T, tmp string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := []byte("return routedConnectionRoutes(log, chatTransport(), 30*time.Second, options.ModelAliases, slots, nil, options, connections...)")
+	old := []byte("return routedConnectionRoutes(log, chatTransport(netpolicy.Policy{AllowPrivate: options.AllowPrivateUpstream}), 30*time.Second, options.ModelAliases, slots, nil, options, connections...)")
 	if bytes.Count(b, old) != 1 {
 		t.Fatal("native test seam moved")
 	}
 	replacement := bytes.Replace(b, old, []byte("return routedConnectionRoutes(log, volceFixtureTransport(), 30*time.Second, options.ModelAliases, slots, nil, options, connections...)"), 1)
 	hook := `package singlepilot
-import ("context"; "crypto/tls"; "net"; "net/http"; "net/url"; "os"; "github.com/codeasier/go-router/internal/openaichat")
+import ("context"; "crypto/tls"; "net"; "net/http"; "net/url"; "os"; "github.com/codeasier/go-router/internal/netpolicy"; "github.com/codeasier/go-router/internal/openaichat")
 func volceFixtureTransport() *http.Transport {
-    t := chatTransport()
+    t := chatTransport(netpolicy.Policy{AllowPrivate: true})
     t.TLSClientConfig = &tls.Config{ServerName:"example.com"} // httptest cert; trust supplied only to this process
     fixed, _ := url.Parse(openaichat.VolceChatBaseURL)
     peer := os.Getenv("GO_ROUTER_TEST_VOLCE_TLS_PEER")
@@ -205,7 +205,7 @@ func testVolceChatAndEmbeddings(t *testing.T, stock string) {
 		"SSL_CERT_FILE=" + ca, "SSL_CERT_DIR=" + tmp}
 	chat := []string{"-volce-chat-models", "kimi-k3,deepseek-v3.2", "-generic-chat-journal", cj}
 	embed := []string{"-embeddings-provider", "custom-embedding-local", "-embeddings-model", "z-vector",
-		"-embeddings-upstream-model", "real-vector", "-embeddings-connection", "vector-slot", "-embeddings-base-url", embPeer.URL + "/vec/v1", "-embeddings-journal", ej}
+		"-embeddings-upstream-model", "real-vector", "-embeddings-connection", "vector-slot", "-embeddings-base-url", embPeer.URL + "/vec/v1", "-embeddings-journal", ej, "-allow-private-upstreams"}
 	args := append(slices.Clone(chat), embed...)
 	replace := func(flags []string, flag, value string) []string {
 		r := slices.Clone(flags)

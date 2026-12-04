@@ -1,0 +1,17 @@
+# Reviewed exceptions for scripts/scan-secrets.py.
+#
+# Format: rule<TAB>sha256:<hex of the matched text>. The digest is stored, never
+# the text, so this file cannot reintroduce a credential-shaped string into the
+# working tree (internal/repohygiene would refuse it). Every entry needs a
+# reason in docs/security/SECURITY-CHECKLIST.md; an entry without a recorded
+# review is a bug in this file. To add one, review the finding the scanner
+# prints and copy the digest it emits.
+#
+# Both entries are synthetic fixture markers, not credentials: they were
+# committed in the M3.1 store tests (commit 355ba63) as obviously fake plaintext
+# for the seal round trip, and this batch replaced them in the working tree with
+# a shape that cannot be mistaken for a live key. History still contains the old
+# text, which is what these two entries record. See finding F-6.
+
+openai-style secret key	sha256:9fa62b3443796de1724193112b9a911b2d8d3d3f1115b26adfff6a54e34db338
+openai-style secret key	sha256:2d91de94e2e74b6d06a80ff9997a7dfdb1da75d7bca842618c997e676fd0f39a

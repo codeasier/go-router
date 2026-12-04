@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/codeasier/go-router/internal/catalog"
+	"github.com/codeasier/go-router/internal/netpolicy"
 	"github.com/codeasier/go-router/internal/openaichat"
 )
 
@@ -36,7 +37,7 @@ func ManagedVolceWithOptions(key string, log journal, options RouteOptions) (fun
 	if err != nil || len(options.ModelAliases) != 0 || len(options.Combos) != 0 || options.Observe != nil {
 		return nil, errors.New("invalid managed VolceAPI route options")
 	}
-	return managedVolceCompiler(key, log, chatTransport(), slots), nil
+	return managedVolceCompiler(key, log, chatTransport(netpolicy.Policy{AllowPrivate: options.AllowPrivateUpstream}), slots), nil
 }
 
 func managedVolceCompiler(key string, log journal, transport http.RoundTripper, slots chan struct{}) func([]catalog.Model) (Routes, error) {

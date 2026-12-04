@@ -126,9 +126,9 @@ func TestChatModelAliasesStockExecutable(t *testing.T) {
 	}
 	env := []string{"GO_ROUTER_GENERIC_CHAT_KEY=" + volceMixedChatKey, "GO_ROUTER_EMBEDDINGS_KEY=" + volceMixedEmbKey,
 		"SSL_CERT_FILE=" + ca, "SSL_CERT_DIR=" + tmp, "GO_ROUTER_CHAT_MODEL_ALIAS=" + alias + "=" + model}
-	chat := []string{"-generic-chat-provider", "alias-local", "-generic-chat-models", "chat-a", "-generic-chat-base-url", peer.URL + "/chat/v1", "-generic-chat-journal", cj}
+	chat := []string{"-generic-chat-provider", "alias-local", "-generic-chat-models", "chat-a", "-generic-chat-base-url", peer.URL + "/chat/v1", "-generic-chat-journal", cj, "-allow-private-upstreams"}
 	emb := []string{"-embeddings-provider", "custom-embedding-local", "-embeddings-model", "vector", "-embeddings-upstream-model", "upstream-v",
-		"-embeddings-connection", "vector-slot", "-embeddings-base-url", embed.URL + "/vector/v1", "-embeddings-journal", ej}
+		"-embeddings-connection", "vector-slot", "-embeddings-base-url", embed.URL + "/vector/v1", "-embeddings-journal", ej, "-allow-private-upstreams"}
 	mixed := append(slices.Clone(chat), emb...)
 	with := func(args []string, aliases ...string) []string {
 		out := slices.Clone(args)

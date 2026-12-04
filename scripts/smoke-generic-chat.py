@@ -118,6 +118,7 @@ with tempfile.TemporaryDirectory(prefix="go-router-generic-") as tmp:
 
     args = [binary, "-addr", f"127.0.0.1:{port}", "-generic-chat-provider", "custom",
             "-generic-chat-base-url", f"https://127.0.0.1:{peer.server_port}/v1",
+            "-allow-private-upstreams",
             "-generic-chat-models", "success,interrupt,redirect,cancel,limited,json-only,normalized,schema,tool-repair", "-generic-chat-journal", str(journal), "-volce-chat-models", "kimi-k3", "-xai-chat-models", "grok-fixture",
             "-xiaomi-chat-models", "mimo-v2.6-pro", "-xiaomi-chat-region", "cn"]
     env = {"GO_ROUTER_XAI_CHAT_KEY": "unused-xai-fixture", "GO_ROUTER_XIAOMI_CHAT_KEY": "unused-xiaomi-fixture",

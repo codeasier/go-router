@@ -6,12 +6,17 @@ import (
 	"net/http"
 	"net/netip"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/observability"
 	"github.com/codeasier/go-router/internal/server"
 )
+
+// readinessGate serializes readiness publication against the start of a drain.
+// It is held by pointer so copying nodeObservability never copies a lock.
+type readinessGate struct{ mu sync.Mutex }
 
 // nodeObservability is the process-wide signal state shared by every listener
 // and journal. The zero value disables instrumentation, which keeps a unit test
@@ -22,6 +27,7 @@ type nodeObservability struct {
 	readiness *observability.Readiness
 	drain     *observability.Drain
 	attempts  *observability.AttemptObserver
+	gate      *readinessGate
 }
 
 func newNodeObservability(logger *slog.Logger) nodeObservability {
@@ -32,7 +38,18 @@ func newNodeObservability(logger *slog.Logger) nodeObservability {
 		readiness: observability.NewReadiness(),
 		drain:     &observability.Drain{},
 		attempts:  observability.NewAttemptObserver(metrics, logger),
+		gate:      &readinessGate{},
 	}
+}
+
+// lockReadiness returns a release function. A zero nodeObservability has no
+// shared state to protect.
+func (o nodeObservability) lockReadiness() func() {
+	if o.gate == nil {
+		return func() {}
+	}
+	o.gate.mu.Lock()
+	return o.gate.mu.Unlock
 }
 
 // listener returns the shared state for one listener. The listener name is not
@@ -63,8 +80,11 @@ func (o nodeObservability) journalOptions() attemptlog.Options {
 }
 
 // publishReadiness records the node's readiness. A drain in progress wins: the
-// node has stopped accepting work and must not report ready again.
+// node has stopped accepting work and must not report ready again. The gate
+// makes that decision atomic with the start of a drain, so a reload that races
+// a shutdown cannot report ready afterwards.
 func (o nodeObservability) publishReadiness(ready bool, reason string) {
+	defer o.lockReadiness()()
 	if o.drain != nil && o.drain.Draining() {
 		return
 	}
@@ -76,13 +96,16 @@ func (o nodeObservability) publishReadiness(ready bool, reason string) {
 	}
 }
 
-// beginDrain gates new requests and publishes the draining state.
+// beginDrain withdraws readiness, then gates new requests and publishes the
+// draining state. Readiness is withdrawn first and published before the drain
+// gauge, so any scrape that observes a drain also observes an unready node.
 func (o nodeObservability) beginDrain() {
-	if o.drain != nil {
-		o.drain.Start()
-	}
+	defer o.lockReadiness()()
 	if o.readiness != nil {
 		o.readiness.Set(false, "draining")
+	}
+	if o.drain != nil {
+		o.drain.Start()
 	}
 	if o.metrics != nil {
 		o.metrics.SetReady(false)

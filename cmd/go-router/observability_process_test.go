@@ -184,6 +184,18 @@ func waitObservabilityStatus(t *testing.T, client *http.Client, url string, want
 	return "", nil
 }
 
+// hasSample reports whether the exposition contains exactly this sample line.
+// A substring test is not enough: "# HELP go_router_draining 1 while ..."
+// contains "go_router_draining 1" before the gauge has ever been drained.
+func hasSample(scraped, sample string) bool {
+	for _, line := range strings.Split(scraped, "\n") {
+		if strings.TrimSpace(line) == sample {
+			return true
+		}
+	}
+	return false
+}
+
 func waitObservabilityMetric(t *testing.T, client *http.Client, base, want string, within time.Duration) string {
 	t.Helper()
 	deadline := time.Now().Add(within)
@@ -192,13 +204,13 @@ func waitObservabilityMetric(t *testing.T, client *http.Client, base, want strin
 		status, scraped, _, err := observabilityGet(t, client, base+"/metrics")
 		if err == nil && status == http.StatusOK {
 			body = scraped
-			if strings.Contains(scraped, want) {
+			if hasSample(scraped, want) {
 				return scraped
 			}
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatalf("metric %q never appeared:\n%s", want, body)
+	t.Fatalf("metric sample %q never appeared:\n%s", want, body)
 	return body
 }
 
@@ -259,6 +271,7 @@ func TestObservabilityMetricsAndLogHygiene(t *testing.T) {
 			"-addr", addrs[0],
 			"-generic-chat-provider", "custom",
 			"-generic-chat-base-url", upstream.URL + "/v1",
+			"-allow-private-upstreams",
 			"-generic-chat-models", "one",
 			"-generic-chat-journal", journal,
 			"-metrics-addr", addrs[1],
@@ -437,6 +450,7 @@ func TestDrainDoesNotTruncateAnInFlightResponse(t *testing.T) {
 			"-addr", addrs[0],
 			"-generic-chat-provider", "custom",
 			"-generic-chat-base-url", upstream.URL + "/v1",
+			"-allow-private-upstreams",
 			"-generic-chat-models", "one",
 			"-generic-chat-journal", journal,
 			"-metrics-addr", addrs[1],
@@ -485,7 +499,7 @@ func TestDrainDoesNotTruncateAnInFlightResponse(t *testing.T) {
 	// Begin the drain while the response is still in flight.
 	node.signal(t, syscall.SIGTERM)
 	scraped := waitObservabilityMetric(t, client, metrics, "go_router_draining 1", 5*time.Second)
-	if !strings.Contains(scraped, "go_router_ready 0") {
+	if !hasSample(scraped, "go_router_ready 0") {
 		t.Errorf("readiness was not withdrawn during the drain:\n%s", scraped)
 	}
 
@@ -565,7 +579,7 @@ func TestReadinessFollowsProviderConfiguration(t *testing.T) {
 	if header.Get("X-Go-Router-Readiness-Reason") == "" {
 		t.Error("unready response carried no reason")
 	}
-	if scraped := waitObservabilityMetric(t, client, metrics, "go_router_ready 0", 5*time.Second); !strings.Contains(scraped, "go_router_ready 0") {
+	if scraped := waitObservabilityMetric(t, client, metrics, "go_router_ready 0", 5*time.Second); !hasSample(scraped, "go_router_ready 0") {
 		t.Errorf("readiness metric = %s", scraped)
 	}
 	node.stop(t)
@@ -671,6 +685,7 @@ func TestDrainDeadlineIsEnforcedAndReported(t *testing.T) {
 			"-addr", addrs[0],
 			"-generic-chat-provider", "custom",
 			"-generic-chat-base-url", upstream.URL + "/v1",
+			"-allow-private-upstreams",
 			"-generic-chat-models", "one",
 			"-generic-chat-journal", journal,
 			"-metrics-addr", addrs[1],
