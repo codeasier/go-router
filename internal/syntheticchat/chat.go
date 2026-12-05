@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/catalog"
 	"github.com/codeasier/go-router/internal/chatwire"
@@ -123,16 +124,16 @@ func readBounded(r io.Reader, limit int64) ([]byte, bool) {
 func readInput(w http.ResponseWriter, r *http.Request) (map[string]json.RawMessage, string, bool, bool) {
 	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if media != "application/json" {
-		writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Expected application/json")
+		writeError(w, r.Context(), http.StatusUnsupportedMediaType, "unsupported_media_type", "Expected application/json")
 		return nil, "", false, false
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequest))
 	if err != nil {
 		var large *http.MaxBytesError
 		if errors.As(err, &large) {
-			writeError(w, http.StatusRequestEntityTooLarge, "request_too_large", "Request exceeds the fixture limit")
+			writeError(w, r.Context(), http.StatusRequestEntityTooLarge, "request_too_large", "Request exceeds the fixture limit")
 		} else {
-			writeError(w, http.StatusBadRequest, "invalid_request", "Could not read request")
+			writeError(w, r.Context(), http.StatusBadRequest, "invalid_request", "Could not read request")
 		}
 		return nil, "", false, false
 	}
@@ -141,7 +142,7 @@ func readInput(w http.ResponseWriter, r *http.Request) (map[string]json.RawMessa
 	var stream *bool
 	if json.Unmarshal(body, &fields) != nil || json.Unmarshal(fields["model"], &model) != nil || model == "" ||
 		(fields["stream"] != nil && (json.Unmarshal(fields["stream"], &stream) != nil || stream == nil)) {
-		writeError(w, http.StatusBadRequest, "invalid_request", "Expected a model and an optional boolean stream")
+		writeError(w, r.Context(), http.StatusBadRequest, "invalid_request", "Expected a model and an optional boolean stream")
 		return nil, "", false, false
 	}
 	return fields, model, stream != nil && *stream, true
@@ -154,14 +155,14 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 	}
 	model, err := h.fixture.Registry.Lookup(key)
 	if err != nil || model.Transport != fixtureTransport {
-		writeError(w, http.StatusNotFound, "model_not_found", "Unknown synthetic model")
+		writeError(w, r.Context(), http.StatusNotFound, "model_not_found", "Unknown synthetic model")
 		return
 	}
 	// Normalize only the locally routed model name and preserve other fields.
 	fields["model"], _ = json.Marshal(model.Name)
 	wireBody, err := json.Marshal(fields)
 	if err != nil || len(wireBody) > maxRequest {
-		writeError(w, http.StatusBadRequest, "invalid_request", "Could not build the bounded upstream request")
+		writeError(w, r.Context(), http.StatusBadRequest, "invalid_request", "Could not build the bounded upstream request")
 		return
 	}
 
@@ -169,7 +170,7 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, h.target, bytes.NewReader(wireBody))
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "fixture_unavailable", "Could not build the upstream request")
+		writeError(w, r.Context(), http.StatusBadGateway, "fixture_unavailable", "Could not build the upstream request")
 		return
 	}
 	// Do not copy client headers (including credentials and idempotency
@@ -201,13 +202,13 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 	}
 	attempt, err := dispatcher.Begin(ctx, h.fixture.Journal, intent)
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "dispatch_unavailable", "Could not record dispatch intent")
+		writeError(w, r.Context(), http.StatusServiceUnavailable, "dispatch_unavailable", "Could not record dispatch intent")
 		return
 	}
 	defer attempt.EndHTTP()
 	if ctx.Err() != nil {
 		if r.Context().Err() == nil {
-			writeError(w, http.StatusGatewayTimeout, "upstream_timeout", "Synthetic dispatch deadline exceeded")
+			writeError(w, r.Context(), http.StatusGatewayTimeout, "upstream_timeout", "Synthetic dispatch deadline exceeded")
 		}
 		return
 	}
@@ -219,9 +220,9 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 	if err != nil || res == nil || res.Body == nil || res.StatusCode != http.StatusOK {
 		if r.Context().Err() == nil {
 			if ctx.Err() == context.DeadlineExceeded {
-				writeError(w, http.StatusGatewayTimeout, "upstream_timeout", "Synthetic upstream timed out")
+				writeError(w, r.Context(), http.StatusGatewayTimeout, "upstream_timeout", "Synthetic upstream timed out")
 			} else {
-				writeError(w, http.StatusBadGateway, "upstream_unavailable", "Synthetic upstream did not return a completion")
+				writeError(w, r.Context(), http.StatusBadGateway, "upstream_unavailable", "Synthetic upstream did not return a completion")
 			}
 		}
 		return
@@ -233,7 +234,7 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 	} else if !stream && media == "application/json" {
 		o.Complete, o.Usage = forwardJSON(r.Context(), w, res.Body)
 	} else {
-		writeError(w, http.StatusBadGateway, "invalid_upstream_response", "Unexpected upstream media type")
+		writeError(w, r.Context(), http.StatusBadGateway, "invalid_upstream_response", "Unexpected upstream media type")
 	}
 	if o.Complete {
 		o.Execution = Executed
@@ -248,7 +249,7 @@ func forwardJSON(ctx context.Context, w http.ResponseWriter, r io.Reader) (bool,
 		return false, nil
 	}
 	if !bounded || !valid || len(parsed.Choices) == 0 {
-		writeError(w, http.StatusBadGateway, "invalid_upstream_response", "Invalid synthetic completion")
+		writeError(w, ctx, http.StatusBadGateway, "invalid_upstream_response", "Invalid synthetic completion")
 		return false, nil
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -256,10 +257,10 @@ func forwardJSON(ctx context.Context, w http.ResponseWriter, r io.Reader) (bool,
 	return true, parsed.ConfirmedUsage()
 }
 
-func writeError(w http.ResponseWriter, status int, code, message string) {
+func writeError(w http.ResponseWriter, ctx context.Context, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]map[string]string{
-		"error": {"code": code, "type": "synthetic_chat_error", "message": message},
+		"error": apierr.Detail(ctx, map[string]string{"code": code, "type": "synthetic_chat_error", "message": message}),
 	})
 }

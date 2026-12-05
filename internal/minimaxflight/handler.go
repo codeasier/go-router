@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/minimaxcodewire"
@@ -100,11 +101,11 @@ func identity(h http.Header) bool {
 	e := h.Values("Content-Encoding")
 	return len(e) == 0 || len(e) == 1 && strings.EqualFold(e[0], "identity")
 }
-func failure(w http.ResponseWriter, code int, kind string) {
-	writeFailure(w, code, kind, "")
+func failure(w http.ResponseWriter, ctx context.Context, code int, kind string) {
+	writeFailure(w, ctx, code, kind, "")
 }
 
-func writeFailure(w http.ResponseWriter, code int, kind, message string) {
+func writeFailure(w http.ResponseWriter, ctx context.Context, code int, kind, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	// Only fixed local strings reach the error body.
@@ -112,7 +113,7 @@ func writeFailure(w http.ResponseWriter, code int, kind, message string) {
 	if message != "" {
 		detail["message"] = message
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": detail})
+	_ = json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": apierr.Detail(ctx, detail)})
 }
 
 // prepare checks the native ingress envelope, then delegates exact model and
@@ -173,23 +174,23 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.URL.EscapedPath() != "/v1/messages" {
-		failure(w, 404, "unknown_route")
+		failure(w, r.Context(), 404, "unknown_route")
 		return
 	}
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
-		failure(w, 405, "method_not_allowed")
+		failure(w, r.Context(), 405, "method_not_allowed")
 		return
 	}
 	if r.URL.ForceQuery || r.URL.RawQuery != "" || r.Body == nil || !media(r.Header, "application/json") || !identity(r.Header) {
-		failure(w, 400, "invalid_request")
+		failure(w, r.Context(), 400, "invalid_request")
 		return
 	}
 	select {
 	case h.slots <- struct{}{}:
 		defer func() { <-h.slots }()
 	default:
-		failure(w, 503, "capacity_reached")
+		failure(w, r.Context(), 503, "capacity_reached")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), h.binding.Timeout)
@@ -204,30 +205,30 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	if e != nil {
 		var sz *http.MaxBytesError
 		if errors.As(e, &sz) {
-			failure(w, 413, "request_too_large")
+			failure(w, r.Context(), 413, "request_too_large")
 		} else {
-			failure(w, 400, "invalid_request")
+			failure(w, r.Context(), 400, "invalid_request")
 		}
 		return
 	}
 	body, stream, ok := h.prepare(raw)
 	if !ok {
-		failure(w, 400, "invalid_request")
+		failure(w, r.Context(), 400, "invalid_request")
 		return
 	}
 	if ctx.Err() != nil {
-		failure(w, 504, "request_expired")
+		failure(w, r.Context(), 504, "request_expired")
 		return
 	}
 	out, e := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if e != nil {
-		failure(w, 503, "binding_unavailable")
+		failure(w, r.Context(), 503, "binding_unavailable")
 		return
 	}
 	out.GetBody = nil
 	out.Header, e = minimaxcodewire.RequestMetadata(time.Now())
 	if e != nil {
-		failure(w, 503, "binding_unavailable")
+		failure(w, r.Context(), 503, "binding_unavailable")
 		return
 	}
 	out.Header.Set("Content-Type", "application/json")
@@ -242,21 +243,21 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	id := h.allocate()
 	attempt, e := dispatcher.Begin(ctx, h.journal, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: provider, Model: h.binding.Model, ConnectionID: h.scope, Operation: "messages", BodyDigest: sha256.Sum256(body)})
 	if e != nil {
-		failure(w, 503, "intent_unavailable")
+		failure(w, r.Context(), 503, "intent_unavailable")
 		return
 	}
 	defer attempt.EndHTTP()
 	if ctx.Err() != nil {
-		failure(w, 504, "request_expired")
+		failure(w, r.Context(), 504, "request_expired")
 		return
 	}
 	token, e := h.manager.Access(ctx, h.binding.Key)
 	if e != nil {
-		failure(w, 503, "credential_unavailable")
+		failure(w, r.Context(), 503, "credential_unavailable")
 		return
 	}
 	if ctx.Err() != nil {
-		failure(w, 504, "request_expired")
+		failure(w, r.Context(), 504, "request_expired")
 		return
 	}
 	out.Header.Set("Authorization", "Bearer "+token.Reveal())
@@ -265,30 +266,30 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
 		}
-		failure(w, 502, "dispatch_outcome_unknown")
+		failure(w, r.Context(), 502, "dispatch_outcome_unknown")
 		return
 	}
 	if resp.Uncompressed || !identity(resp.Header) {
 		_ = resp.Body.Close()
-		failure(w, 502, "upstream_invalid")
+		failure(w, r.Context(), 502, "upstream_invalid")
 		return
 	}
 	if resp.StatusCode != http.StatusOK {
 		defer resp.Body.Close()
 		code := resp.StatusCode
 		if code < 400 || code > 599 {
-			failure(w, 502, "upstream_invalid")
+			failure(w, r.Context(), 502, "upstream_invalid")
 			return
 		}
 		if code == 402 || code == 403 {
 			raw, e := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 			if e != nil || len(raw) > maxBody {
-				failure(w, 502, "upstream_invalid")
+				failure(w, r.Context(), 502, "upstream_invalid")
 				return
 			}
 			mapped, rewritten, err := minimaxcodewire.ClassifyRefusal(code, raw)
 			if err != nil {
-				failure(w, 502, "upstream_invalid")
+				failure(w, r.Context(), 502, "upstream_invalid")
 				return
 			}
 			if rewritten {
@@ -297,14 +298,14 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 				if mapped == http.StatusTooManyRequests {
 					setRetryAfterHint(w, resp.Header)
 				}
-				writeFailure(w, mapped, "rate_limit_error", "usage limit reached")
+				writeFailure(w, r.Context(), mapped, "rate_limit_error", "usage limit reached")
 				return
 			}
 		}
 		if code == http.StatusTooManyRequests {
 			setRetryAfterHint(w, resp.Header)
 		}
-		failure(w, code, "upstream_refused")
+		failure(w, r.Context(), code, "upstream_refused")
 		return
 	}
 	limit := maxBody
@@ -313,7 +314,7 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	}
 	if !media(resp.Header, accept) || resp.ContentLength > int64(limit) {
 		_ = resp.Body.Close()
-		failure(w, 502, "upstream_invalid")
+		failure(w, r.Context(), 502, "upstream_invalid")
 		return
 	}
 	var usage minimaxcodewire.Usage
@@ -339,23 +340,23 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 			if committed {
 				panic(http.ErrAbortHandler)
 			} // no synthetic terminal, JSON or clean EOF
-			failure(w, 502, "upstream_incomplete")
+			failure(w, r.Context(), 502, "upstream_incomplete")
 			return
 		}
 	} else {
 		defer resp.Body.Close()
 		raw, e := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 		if e != nil || len(raw) > maxBody {
-			failure(w, 502, "upstream_invalid")
+			failure(w, r.Context(), 502, "upstream_invalid")
 			return
 		}
 		usage, e = minimaxcodewire.MessageUsage(raw)
 		if e != nil || !messageEnvelope(raw) {
-			failure(w, 502, "upstream_invalid")
+			failure(w, r.Context(), 502, "upstream_invalid")
 			return
 		}
 		if ctx.Err() != nil {
-			failure(w, 504, "request_expired")
+			failure(w, r.Context(), 504, "request_expired")
 			return
 		}
 		w.Header().Set("Content-Type", accept)

@@ -63,8 +63,8 @@ func emptyVolceRoutes() Routes {
 	mux.HandleFunc("GET /v1/models", func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, http.StatusOK, map[string]any{"object": "list", "data": []any{}})
 	})
-	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, _ *http.Request) {
-		reject(w, http.StatusNotFound, "unknown model")
+	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
+		reject(w, r.Context(), http.StatusNotFound, "unknown model")
 	})
 	return &routeSnapshot{handler: mux, registry: &catalog.Registry{}}
 }

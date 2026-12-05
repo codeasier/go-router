@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/codeasier/go-router/internal/apierr"
 )
 
 const maxEvent = 1 << 20
@@ -148,12 +150,12 @@ func serveEvents(ctx context.Context, w http.ResponseWriter, body io.Reader, dec
 		return false
 	}
 	if !sent {
-		fail(w, status)
+		fail(w, ctx, status)
 		return false
 	}
 	// The HTTP success status cannot be replaced after a streamed chunk. End
 	// with a recognizable error, not a successful finish or [DONE].
-	_, _ = io.WriteString(w, "data: {\"error\":{\"type\":\"api_error\",\"message\":\"Trae stream not completed\"}}\n\n")
+	_, _ = w.Write(apierr.Data(apierr.Object(ctx, apierr.Pair("type", "api_error"), apierr.Pair("message", "Trae stream not completed"))))
 	_ = http.NewResponseController(w).Flush()
 	return false
 }

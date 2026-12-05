@@ -86,6 +86,26 @@ failed identifier allocation) answer before an identifier exists and therefore
 log without one. A panic after a partial response is logged and counted as
 `aborted`, never as the status that was already written.
 
+## Error envelopes
+
+Every JSON error envelope written by a gateway handler carries the request
+identifier as `request_id`, last inside the `error` object, and it is the same
+value as the `X-Request-ID` response header:
+
+```json
+{"error":{"message":"invalid upstream response","request_id":"5f0c…"}}
+```
+
+A stream that fails after the first chunk cannot change its HTTP status, so its
+terminal error frame carries the identifier too. An envelope written by a
+handler that runs without instrumentation has no identifier and gains no
+member — an empty correlation key would be worse than none.
+
+Text/plain refusals are not envelopes and keep their bodies: the management
+API, the metrics listener, the local Host/Origin check, and the two
+middleware-owned refusals that answer before an identifier exists (the drain
+gate and a failed identifier allocation).
+
 ## Scraping
 
 ```

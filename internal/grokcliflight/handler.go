@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/grokcliwire"
@@ -76,10 +77,10 @@ func identity(h http.Header) bool {
 	e := h.Values("Content-Encoding")
 	return len(e) == 0 || len(e) == 1 && strings.EqualFold(e[0], "identity")
 }
-func reject(w http.ResponseWriter, status int, code string) {
+func reject(w http.ResponseWriter, ctx context.Context, status int, code string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_, _ = io.WriteString(w, `{"error":{"code":"`+code+`"}}`)
+	_, _ = w.Write(apierr.Object(ctx, apierr.Pair("code", code)))
 }
 
 // ServeHTTP serves exactly POST /v1/responses. Neither request headers nor
@@ -93,46 +94,46 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	if r.URL.EscapedPath() != "/v1/responses" || r.URL.RawQuery != "" || r.URL.ForceQuery {
-		reject(w, 404, "route_not_found")
+		reject(w, r.Context(), 404, "route_not_found")
 		return
 	}
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
-		reject(w, 405, "method_not_allowed")
+		reject(w, r.Context(), 405, "method_not_allowed")
 		return
 	}
 	if h == nil || h.newID == nil {
-		reject(w, 503, "route_unavailable")
+		reject(w, r.Context(), 503, "route_unavailable")
 		return
 	}
 	if !media(r.Header, "application/json") {
-		reject(w, 415, "unsupported_media_type")
+		reject(w, r.Context(), 415, "unsupported_media_type")
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, grokcliwire.MaxBody+1))
 	if err != nil {
-		reject(w, 400, "invalid_request")
+		reject(w, r.Context(), 400, "invalid_request")
 		return
 	}
 	if len(raw) > grokcliwire.MaxBody {
-		reject(w, 413, "request_too_large")
+		reject(w, r.Context(), 413, "request_too_large")
 		return
 	}
 	body, err := grokcliwire.Prepare(h.model, raw)
 	if err != nil {
-		reject(w, 400, "invalid_request")
+		reject(w, r.Context(), 400, "invalid_request")
 		return
 	}
 	// Read only after Prepare has rejected ambiguous JSON. The native handler
 	// expects an explicit matching model, not a default selected by the body.
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
-		reject(w, 400, "invalid_request")
+		reject(w, r.Context(), 400, "invalid_request")
 		return
 	}
 	var model string
 	if json.Unmarshal(fields["model"], &model) != nil || model != h.model {
-		reject(w, 400, "model_not_bound")
+		reject(w, r.Context(), 400, "model_not_bound")
 		return
 	}
 	stream := false
@@ -142,7 +143,7 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 			stream = true
 		case "false":
 		default:
-			reject(w, 400, "invalid_stream")
+			reject(w, r.Context(), 400, "invalid_stream")
 			return
 		}
 	}
@@ -158,12 +159,12 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	if h.sessions != nil {
 		fromInput, err = grokcliwire.UserTurns(body)
 		if err != nil {
-			reject(w, 400, "invalid_request")
+			reject(w, r.Context(), 400, "invalid_request")
 			return
 		}
 		session = h.sessions.session(h.scope, sessionHint(fields))
 		if !h.sessions.reserve(session) {
-			reject(w, 409, "session_unavailable")
+			reject(w, r.Context(), 409, "session_unavailable")
 			return
 		}
 		defer h.sessions.release(session)
@@ -171,18 +172,18 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	id := h.newID()
 	attempt, err := dispatcher.Begin(ctx, h.journal, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: h.key.Provider, Model: h.model, ConnectionID: h.scope, Operation: "responses", BodyDigest: sha256.Sum256(body)})
 	if err != nil {
-		reject(w, 503, "journal_unavailable")
+		reject(w, r.Context(), 503, "journal_unavailable")
 		return
 	}
 	defer attempt.EndHTTP()
 	tok, err := h.manager.Access(ctx, h.key)
 	if err != nil || ctx.Err() != nil {
-		reject(w, 503, "credential_unavailable")
+		reject(w, r.Context(), 503, "credential_unavailable")
 		return
 	}
 	out, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		reject(w, 503, "route_unavailable")
+		reject(w, r.Context(), 503, "route_unavailable")
 		return
 	}
 	out.GetBody = nil // no automatic body replay, including a failed reused connection
@@ -204,14 +205,14 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
 		}
-		reject(w, 502, "upstream_outcome_unknown")
+		reject(w, r.Context(), 502, "upstream_outcome_unknown")
 		return
 	}
 	closeOnce := sync.OnceFunc(func() { _ = resp.Body.Close() })
 	stop := context.AfterFunc(ctx, closeOnce)
 	defer func() { stop(); closeOnce() }()
 	if resp.Uncompressed || !identity(resp.Header) {
-		reject(w, 502, "upstream_response_invalid")
+		reject(w, r.Context(), 502, "upstream_response_invalid")
 		return
 	}
 	if resp.StatusCode != http.StatusOK {
@@ -223,14 +224,14 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 					code = "spending_limit"
 				}
 			}
-			reject(w, 402, code)
+			reject(w, r.Context(), 402, code)
 			return
 		}
-		reject(w, 502, "upstream_rejected")
+		reject(w, r.Context(), 502, "upstream_rejected")
 		return
 	}
 	if resp.ContentLength > maxTotal || !media(resp.Header, "text/event-stream") {
-		reject(w, 502, "upstream_response_invalid")
+		reject(w, r.Context(), 502, "upstream_response_invalid")
 		return
 	}
 	var started bool
@@ -262,9 +263,9 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 			code = "upstream_failed"
 		}
 		if !started {
-			reject(w, 502, code)
+			reject(w, r.Context(), 502, code)
 		} else { // Never complete a truncated/failed stream.
-			_, _ = io.WriteString(w, "event: error\ndata: {\"type\":\"error\",\"code\":\""+code+"\"}\n\n")
+			_, _ = w.Write(apierr.Frame("error", apierr.Flat(r.Context(), apierr.Pair("type", "error"), apierr.Pair("code", code))))
 		}
 		return
 	}

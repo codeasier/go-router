@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/chatwire"
 )
 
@@ -68,10 +69,10 @@ func forwardStream(ctx context.Context, w http.ResponseWriter, body io.Reader) (
 
 	if ctx.Err() == nil {
 		if started {
-			_, _ = io.WriteString(w, "event: error\ndata: {\"error\":{\"code\":\"incomplete_upstream_stream\",\"type\":\"synthetic_chat_error\",\"message\":\"Synthetic stream did not complete\"}}\n\n")
+			_, _ = w.Write(apierr.Frame("error", apierr.Object(ctx, apierr.Pair("code", "incomplete_upstream_stream"), apierr.Pair("type", "synthetic_chat_error"), apierr.Pair("message", "Synthetic stream did not complete"))))
 			_ = http.NewResponseController(w).Flush()
 		} else {
-			writeError(w, http.StatusBadGateway, "invalid_upstream_response", "Invalid synthetic stream")
+			writeError(w, ctx, http.StatusBadGateway, "invalid_upstream_response", "Invalid synthetic stream")
 		}
 	}
 	return false, nil

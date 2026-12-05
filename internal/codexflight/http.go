@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/codexauth"
 	"github.com/codeasier/go-router/internal/codexcatal"
@@ -98,7 +99,7 @@ func Routes(store *codexauth.Store, journal *attemptlog.Journal, base singlepilo
 			base.ServeHTTP(w, r)
 			return
 		}
-		writeFailure(w, http.StatusNotFound, "model_not_found", "Unknown Codex model")
+		writeFailure(w, r.Context(), http.StatusNotFound, "model_not_found", "Unknown Codex model")
 	})
 	// Bound parsing and dispatch for Codex ingress. When sharing a listener,
 	// unrelated Chat models still keep their original provider admission gate.
@@ -106,22 +107,22 @@ func Routes(store *codexauth.Store, journal *attemptlog.Journal, base singlepilo
 	serve := func(w http.ResponseWriter, r *http.Request) {
 		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || media != "application/json" || len(r.Header.Values("Content-Type")) != 1 || r.URL.RawQuery != "" || r.URL.ForceQuery {
-			writeFailure(w, http.StatusBadRequest, "invalid_request", "Expected a JSON request")
+			writeFailure(w, r.Context(), http.StatusBadRequest, "invalid_request", "Expected a JSON request")
 			return
 		}
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, ingressLimit))
 		if err != nil {
 			var limit *http.MaxBytesError
 			if errors.As(err, &limit) {
-				writeFailure(w, http.StatusRequestEntityTooLarge, "body_too_large", "Inference request too large")
+				writeFailure(w, r.Context(), http.StatusRequestEntityTooLarge, "body_too_large", "Inference request too large")
 			} else {
-				writeFailure(w, http.StatusBadRequest, "invalid_request", "Invalid inference request")
+				writeFailure(w, r.Context(), http.StatusBadRequest, "invalid_request", "Invalid inference request")
 			}
 			return
 		}
 		model, err := codexwire.RouteModel(raw)
 		if err != nil {
-			writeFailure(w, http.StatusBadRequest, "invalid_request", "A valid model is required")
+			writeFailure(w, r.Context(), http.StatusBadRequest, "invalid_request", "A valid model is required")
 			return
 		}
 		provider, name, reserved := codexcatal.InferenceLane(model)
@@ -135,14 +136,14 @@ func Routes(store *codexauth.Store, journal *attemptlog.Journal, base singlepilo
 		baseName, _, opts, found := codexcatal.Lookup(name)
 		route, enabled := routes[provider+"/"+baseName]
 		if !reserved || !found || !enabled {
-			writeFailure(w, http.StatusNotFound, "model_not_found", "Unknown or unconfigured Codex model")
+			writeFailure(w, r.Context(), http.StatusNotFound, "model_not_found", "Unknown or unconfigured Codex model")
 			return
 		}
 		select {
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
 		default:
-			writeFailure(w, http.StatusServiceUnavailable, "service_unavailable", "Codex inference capacity reached")
+			writeFailure(w, r.Context(), http.StatusServiceUnavailable, "service_unavailable", "Codex inference capacity reached")
 			return
 		}
 		// Catalog options are immutable. Only ingress mode, its allowed hints,
@@ -158,7 +159,7 @@ func Routes(store *codexauth.Store, journal *attemptlog.Journal, base singlepilo
 			protocol.Wrap(provider, model, protocol.Responses, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				converted, err := io.ReadAll(http.MaxBytesReader(w, r.Body, ingressLimit))
 				if err != nil {
-					writeFailure(w, 400, "invalid_request", "Invalid Messages request")
+					writeFailure(w, r.Context(), 400, "invalid_request", "Invalid Messages request")
 					return
 				}
 				serveCodex(w, r, route.bridge, converted, model, resolved)
@@ -185,7 +186,7 @@ func withBody(r *http.Request, raw []byte) *http.Request {
 func serveCodex(w http.ResponseWriter, r *http.Request, bridge *Bridge, raw []byte, model string, opts codexwire.UpstreamOptions) {
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
-		writeFailure(w, http.StatusServiceUnavailable, "service_unavailable", "Could not allocate a dispatch ID")
+		writeFailure(w, r.Context(), http.StatusServiceUnavailable, "service_unavailable", "Could not allocate a dispatch ID")
 		return
 	}
 	id := hex.EncodeToString(nonce[:])
@@ -264,10 +265,10 @@ func serveCodex(w http.ResponseWriter, r *http.Request, bridge *Bridge, raw []by
 					w.Header().Set("Retry-After", strconv.FormatInt(int64((wait+time.Second-1)/time.Second), 10))
 				}
 			}
-			writeFailure(w, status, code, message)
+			writeFailure(w, r.Context(), status, code, message)
 			return
 		}
-		payload := failure(status, code, message)
+		payload := failure(r.Context(), status, code, message)
 		if !chat {
 			payload = map[string]any{"type": "response.failed", "response": map[string]any{"status": "failed", "error": payload["error"]}}
 			_, _ = io.WriteString(w, "event: response.failed\n")
@@ -318,16 +319,16 @@ func classifyFailure(err error) (status int, code, message string) {
 	}
 }
 
-func failure(status int, code, message string) map[string]any {
+func failure(ctx context.Context, status int, code, message string) map[string]any {
 	kind := "invalid_request_error"
 	if status >= 500 {
 		kind = "server_error"
 	}
-	return map[string]any{"error": map[string]string{"message": message, "type": kind, "code": code}}
+	return map[string]any{"error": apierr.Detail(ctx, map[string]string{"message": message, "type": kind, "code": code})}
 }
 
-func writeFailure(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, failure(status, code, message))
+func writeFailure(w http.ResponseWriter, ctx context.Context, status int, code, message string) {
+	writeJSON(w, status, failure(ctx, status, code, message))
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

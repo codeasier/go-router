@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/catalog"
 	"github.com/codeasier/go-router/internal/chatwire"
@@ -162,11 +163,11 @@ func jsonMedia(h http.Header) bool {
 	return err == nil && mt == "application/json"
 }
 
-func failure(w http.ResponseWriter, status int, message string) {
+func failure(w http.ResponseWriter, ctx context.Context, status int, message string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"message": message}})
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": apierr.Detail(ctx, map[string]string{"message": message})})
 }
 
 func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -174,32 +175,32 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.EscapedPath() != "/v1/embeddings" {
-		failure(w, 404, "unknown route")
+		failure(w, r.Context(), 404, "unknown route")
 		return
 	}
 	if r.Method != "POST" {
 		w.Header().Set("Allow", "POST")
-		failure(w, 405, "method not allowed")
+		failure(w, r.Context(), 405, "method not allowed")
 		return
 	}
 	if r.URL.ForceQuery || r.URL.RawQuery != "" || !jsonMedia(r.Header) || len(r.Header.Values("Content-Encoding")) != 0 || r.Body == nil {
-		failure(w, 400, "invalid embedding request")
+		failure(w, r.Context(), 400, "invalid embedding request")
 		return
 	}
 	select {
 	case f.slots <- struct{}{}:
 		defer func() { <-f.slots }()
 	default:
-		failure(w, 503, "embedding capacity reached")
+		failure(w, r.Context(), 503, "embedding capacity reached")
 		return
 	}
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, embeddingwire.MaxRequest))
 	if err != nil {
 		var size *http.MaxBytesError
 		if errors.As(err, &size) {
-			failure(w, 413, "embedding request too large")
+			failure(w, r.Context(), 413, "embedding request too large")
 		} else {
-			failure(w, 400, "invalid embedding request")
+			failure(w, r.Context(), 400, "invalid embedding request")
 		}
 		return
 	}
@@ -208,20 +209,20 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, err := embeddingwire.ProjectRequest(f.upstream, bytes.NewReader(raw))
 	if err != nil {
 		if errors.Is(err, embeddingwire.ErrLimit) {
-			failure(w, 413, "embedding request too large")
+			failure(w, r.Context(), 413, "embedding request too large")
 		} else {
-			failure(w, 400, "invalid embedding request")
+			failure(w, r.Context(), 400, "invalid embedding request")
 		}
 		return
 	}
 	var fields map[string]json.RawMessage
 	var model string
 	if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(fields["model"], &model) != nil || model == "" {
-		failure(w, 400, "invalid embedding model")
+		failure(w, r.Context(), 400, "invalid embedding model")
 		return
 	}
 	if model != f.model {
-		failure(w, 404, "unknown embedding model")
+		failure(w, r.Context(), 404, "unknown embedding model")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), f.deadline)
@@ -231,7 +232,7 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := http.NewRequestWithContext(ctx, http.MethodPost, f.endpoint, bytes.NewReader(body))
 	if err != nil {
-		failure(w, 503, "embedding configuration unavailable")
+		failure(w, r.Context(), 503, "embedding configuration unavailable")
 		return
 	}
 	// Disable replay and never copy caller headers (including idempotency keys).
@@ -250,7 +251,7 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	attempt, err := dispatcher.Begin(ctx, f, attemptlog.Intent{RequestID: requestID, AttemptID: id, Provider: f.provider, Model: f.model, ConnectionID: f.connection, Operation: "embeddings", BodyDigest: sha256.Sum256(body)})
 	if err != nil {
-		failure(w, 503, "embedding journal unavailable")
+		failure(w, r.Context(), 503, "embedding journal unavailable")
 		return
 	}
 	defer attempt.EndHTTP()
@@ -265,7 +266,7 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil || resp == nil || resp.Body == nil {
-		failure(w, 502, "embedding transport failed")
+		failure(w, r.Context(), 502, "embedding transport failed")
 		return
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
@@ -273,12 +274,12 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if status < 400 || status > 599 {
 			status = 502
 		}
-		failure(w, status, "embedding upstream rejected request")
+		failure(w, r.Context(), status, "embedding upstream rejected request")
 		return
 	}
 	enc := resp.Header.Values("Content-Encoding")
 	if (len(enc) != 0 && !(len(enc) == 1 && strings.EqualFold(enc[0], "identity"))) || resp.Uncompressed || !jsonMedia(resp.Header) || resp.ContentLength > embeddingwire.MaxResponse {
-		failure(w, 502, "invalid embedding response")
+		failure(w, r.Context(), 502, "invalid embedding response")
 		return
 	}
 	result, err := embeddingwire.ReadResponse(resp.Body)
@@ -286,7 +287,7 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		failure(w, 502, "invalid embedding response")
+		failure(w, r.Context(), 502, "invalid embedding response")
 		return
 	}
 	attempt.Completed(dispatcher.ChatUsage(result.Usage))
@@ -305,7 +306,7 @@ func stop(w http.ResponseWriter, ctx context.Context) bool {
 		return false
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		failure(w, 504, "embedding deadline exceeded")
+		failure(w, ctx, 504, "embedding deadline exceeded")
 	}
 	return true
 }
