@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/chatwire"
 	"github.com/codeasier/go-router/internal/dispatcher"
@@ -45,22 +46,22 @@ func handlerWithLog(model, connection string, log dispatcher.Log, exchange Excha
 		}
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
-			fail(w, 405)
+			fail(w, r.Context(), 405)
 			return
 		}
 		media, _, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if e != nil || len(r.Header.Values("Content-Type")) != 1 || media != "application/json" || r.URL.RawQuery != "" || r.URL.ForceQuery || len(r.Header.Values("Content-Encoding")) != 0 {
-			fail(w, 400)
+			fail(w, r.Context(), 400)
 			return
 		}
 		raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 256<<10))
 		if e != nil {
-			fail(w, 400)
+			fail(w, r.Context(), 400)
 			return
 		}
 		body, stream, e := prepare(raw, model)
 		if e != nil {
-			fail(w, 400)
+			fail(w, r.Context(), 400)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
@@ -69,7 +70,7 @@ func handlerWithLog(model, connection string, log dispatcher.Log, exchange Excha
 			return
 		}
 		if ctx.Err() != nil {
-			fail(w, http.StatusServiceUnavailable)
+			fail(w, r.Context(), http.StatusServiceUnavailable)
 			return
 		}
 		var nonce [16]byte
@@ -77,7 +78,7 @@ func handlerWithLog(model, connection string, log dispatcher.Log, exchange Excha
 		id := hex.EncodeToString(nonce[:])
 		attempt, err := dispatcher.Begin(ctx, log, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: "antigravity", Model: model, ConnectionID: connection, Operation: "chat", BodyDigest: sha256.Sum256(body)})
 		if err != nil {
-			fail(w, http.StatusServiceUnavailable)
+			fail(w, r.Context(), http.StatusServiceUnavailable)
 			return
 		}
 		defer attempt.EndHTTP()
@@ -87,7 +88,7 @@ func handlerWithLog(model, connection string, log dispatcher.Log, exchange Excha
 			return
 		}
 		if err != nil || ctx.Err() != nil {
-			fail(w, http.StatusServiceUnavailable)
+			fail(w, r.Context(), http.StatusServiceUnavailable)
 			return
 		}
 		rc, e := attempt.Exchange(func(ctx context.Context) (io.ReadCloser, error) { return exchange(ctx, model, body) })
@@ -103,7 +104,7 @@ func handlerWithLog(model, connection string, log dispatcher.Log, exchange Excha
 				if rejection, ok := e.(exchangeFailure); ok && rc == nil && ctx.Err() == nil {
 					code = rejection.code
 				}
-				fail(w, code)
+				fail(w, r.Context(), code)
 			}
 			return
 		}
@@ -195,14 +196,14 @@ func handlerWithLog(model, connection string, log dispatcher.Log, exchange Excha
 			return
 		}
 		if !started {
-			fail(w, 502)
+			fail(w, r.Context(), 502)
 		} else {
-			_, _ = io.WriteString(w, "event: error\ndata: {\"error\":{\"message\":\"upstream response interrupted\"}}\n\n")
+			_, _ = w.Write(apierr.Frame("error", apierr.Object(r.Context(), apierr.Pair("message", "upstream response interrupted"))))
 		}
 	})
 }
-func fail(w http.ResponseWriter, code int) {
+func fail(w http.ResponseWriter, ctx context.Context, code int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	_, _ = io.WriteString(w, `{"error":{"message":"request could not be completed"}}`)
+	_, _ = w.Write(apierr.Object(ctx, apierr.Pair("message", "request could not be completed")))
 }

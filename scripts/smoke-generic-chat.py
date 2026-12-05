@@ -144,6 +144,18 @@ with tempfile.TemporaryDirectory(prefix="go-router-generic-") as tmp:
         finally:
             conn.close()
 
+    def call_with_id(path, body=None, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+        try:
+            conn.request("POST", path, json.dumps(body),
+                         {"Content-Type": "application/json", "Cookie": "foreign",
+                          "Authorization": "Bearer client-key", "User-Agent": "caller",
+                          "X-Review-Tenant": "inbound", "X-Review-Ingress": "inbound", **(headers or {})})
+            res = conn.getresponse()
+            return res.status, res.getheader("Content-Type"), res.read(), res.getheader("X-Request-ID")
+        finally:
+            conn.close()
+
     # A generic-only proxy setting may not silently enable direct native egress.
     for proxy in ("", "http://127.0.0.1:1"):
         assert subprocess.run(args, env={**env, "GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL": proxy},
@@ -201,16 +213,22 @@ with tempfile.TemporaryDirectory(prefix="go-router-generic-") as tmp:
         assert observed_modes[-1] == ({"model": "json-only"}, ["text/event-stream"])
         assert code == 200 and media == "application/json" and json.loads(body)["object"] == "chat.completion"
         for body_fields, headers in [({"stream": True}, {}), ({}, {"Accept": "text/event-stream"})]:
-            code, media, body = call(chat, {"model": "custom/json-only", **body_fields}, headers)
+            code, media, body, request_id = call_with_id(chat, {"model": "custom/json-only", **body_fields}, headers)
             assert code == 502 and media == "application/json"
-            assert json.loads(body) == {"error": {"message": "invalid upstream response"}}
+            # An error envelope carries the identifier the listener allocated,
+            # and it is the same value as the X-Request-ID response header.
+            assert request_id and len(request_id) == 32
+            assert json.loads(body) == {"error": {"message": "invalid upstream response",
+                                                  "request_id": request_id}}
         code, _, body = call(chat, {"model": "custom/interrupt", "stream": True})
         assert code == 200 and b"fixture" in body and b"[DONE]" not in body
         assert call(chat, {"model": "custom/redirect"})[0] == 502
         for stream in [False, True]:
-            code, media, body = call(chat, {"model": "custom/limited", "stream": stream})
+            code, media, body, request_id = call_with_id(chat, {"model": "custom/limited", "stream": stream})
             assert code == 429 and media == "application/json"
-            assert json.loads(body) == {"error": {"message": "upstream rate limited"}}
+            assert request_id and len(request_id) == 32
+            assert json.loads(body) == {"error": {"message": "upstream rate limited",
+                                                  "request_id": request_id}}
         assert call(chat, {
             "model": "custom/normalized", "stream": False, "tools": [],
             "stream_options": {"include_usage": True},

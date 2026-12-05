@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/dispatcher"
 	"github.com/codeasier/go-router/internal/oauthconnection"
@@ -91,10 +92,10 @@ func identity(headers http.Header) bool {
 	return len(a) == 0 || len(a) == 1 && strings.EqualFold(a[0], "identity")
 }
 
-func fail(w http.ResponseWriter, status int) {
+func fail(w http.ResponseWriter, ctx context.Context, status int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_, _ = io.WriteString(w, `{"error":{"type":"api_error","message":"Trae request not completed"}}`)
+	_, _ = w.Write(apierr.Object(ctx, apierr.Pair("type", "api_error"), apierr.Pair("message", "Trae request not completed")))
 }
 
 // ServeHTTP is an opt-in handler, not registered in the server. It handles a
@@ -108,31 +109,31 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	if h == nil || h.journal == nil {
-		fail(w, 503)
+		fail(w, r.Context(), 503)
 		return
 	}
 	if r.URL.Path != "/v1/chat/completions" || r.URL.RawPath != "" || r.URL.RawQuery != "" || r.URL.ForceQuery {
-		fail(w, 404)
+		fail(w, r.Context(), 404)
 		return
 	}
 	if r.Method != "POST" {
 		w.Header().Set("Allow", "POST")
-		fail(w, 405)
+		fail(w, r.Context(), 405)
 		return
 	}
 	if !oneType(r.Header, "application/json") || !identity(r.Header) {
-		fail(w, 415)
+		fail(w, r.Context(), 415)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	grant, err := h.identify(ctx)
 	if err != nil || grant != h.owner {
-		fail(w, 403)
+		fail(w, r.Context(), 403)
 		return
 	}
 	if r.ContentLength > maxRequest || r.Body == nil {
-		fail(w, 400)
+		fail(w, r.Context(), 400)
 		return
 	}
 	// An active timeout must also release a slow body read. Concurrent Read and
@@ -141,32 +142,32 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxRequest+1))
 	stopInput()
 	if err != nil || len(raw) > maxRequest || ctx.Err() != nil {
-		fail(w, 400)
+		fail(w, r.Context(), 400)
 		return
 	}
 	stream, err := h.validate(raw)
 	if err != nil {
-		fail(w, 400)
+		fail(w, r.Context(), 400)
 		return
 	}
 	// Credential binding is checked before projecting either lane. Never
 	// synthesize authenticated ownership from the user's chosen model or route.
 	cred, err := h.lookup(ctx, h.owner)
 	if ctx.Err() != nil || err != nil || cred.Owner != h.owner || cred.Token.Reveal() == "" {
-		fail(w, 503)
+		fail(w, r.Context(), 503)
 		return
 	}
 	if h.catalog != nil && !h.catalog.valid(cred.Owner, time.Now()) {
-		fail(w, 503)
+		fail(w, r.Context(), 503)
 		return
 	}
 	flight, err := h.prepare(ctx, raw, cred.Owner)
 	if err != nil || len(flight.body) > 2*maxRequest {
-		fail(w, 400)
+		fail(w, r.Context(), 400)
 		return
 	}
 	if ctx.Err() != nil {
-		fail(w, 503)
+		fail(w, r.Context(), 503)
 		return
 	}
 	var nonce [16]byte
@@ -174,12 +175,12 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 	id := "tr_" + hex.EncodeToString(nonce[:])
 	attempt, err := dispatcher.Begin(ctx, h.journal, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: h.owner.Provider, ConnectionID: h.scope, Model: h.model, Operation: "chat", BodyDigest: sha256.Sum256(flight.body)})
 	if err != nil {
-		fail(w, 503)
+		fail(w, r.Context(), 503)
 		return
 	}
 	defer attempt.EndHTTP()
 	if ctx.Err() != nil || (h.catalog != nil && !h.catalog.valid(cred.Owner, time.Now())) {
-		fail(w, 503)
+		fail(w, r.Context(), 503)
 		return
 	}
 	response, err := attempt.Send(func(ctx context.Context) (*http.Response, error) {
@@ -189,7 +190,7 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 		if response != nil && response.Body != nil {
 			_ = response.Body.Close()
 		}
-		fail(w, 502)
+		fail(w, r.Context(), 502)
 		return
 	}
 	closeUpstream := sync.OnceFunc(func() { _ = response.Body.Close() })
@@ -204,11 +205,11 @@ func (h *Handler) serveNative(w http.ResponseWriter, r *http.Request) {
 		case response.StatusCode >= 400 && response.StatusCode < 500:
 			status = 400
 		}
-		fail(w, status)
+		fail(w, r.Context(), status)
 		return
 	}
 	if response.Uncompressed || response.ContentLength > maxResponse || !identity(response.Header) || !oneType(response.Header, "text/event-stream") {
-		fail(w, 502)
+		fail(w, r.Context(), 502)
 		return
 	}
 	unblock := context.AfterFunc(ctx, closeUpstream)

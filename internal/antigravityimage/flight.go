@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/dispatcher"
 )
@@ -61,36 +62,36 @@ func flightWithLog(connection string, log dispatcher.Log, exchange Exchange, obs
 		}
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
-			reject(w, 405)
+			reject(w, r.Context(), 405)
 			return
 		}
 		binary := r.URL.RawQuery == "response_format=binary"
 		ct, _, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if (!binary && (r.URL.RawQuery != "" || r.URL.ForceQuery)) || strings.Contains(strings.ToLower(strings.Join(r.Header.Values("Accept"), ",")), "text/event-stream") || len(r.Header.Values("Content-Type")) != 1 || ct != "application/json" || e != nil || len(r.Header.Values("Content-Encoding")) != 0 {
-			reject(w, 400)
+			reject(w, r.Context(), 400)
 			return
 		}
 		select {
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
 		default:
-			reject(w, 503)
+			reject(w, r.Context(), 503)
 			return
 		}
 		raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, maxReferenceRequest))
 		if e != nil {
-			reject(w, 400)
+			reject(w, r.Context(), 400)
 			return
 		}
 		model, body, e := prepare(raw)
 		if e != nil {
-			reject(w, 400)
+			reject(w, r.Context(), 400)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		if ctx.Err() != nil {
-			reject(w, 503)
+			reject(w, r.Context(), 503)
 			return
 		}
 		var nonce [16]byte
@@ -103,12 +104,12 @@ func flightWithLog(connection string, log dispatcher.Log, exchange Exchange, obs
 		copy(sum[:], digest.Sum(nil))
 		attempt, err := dispatcher.Begin(ctx, log, attemptlog.Intent{RequestID: id, AttemptID: id, Provider: "antigravity", Model: PublicModel, ConnectionID: connection, Operation: "image.generate", BodyDigest: sum})
 		if err != nil {
-			reject(w, 503)
+			reject(w, r.Context(), 503)
 			return
 		}
 		defer attempt.EndHTTP()
 		if ctx.Err() != nil {
-			reject(w, 503)
+			reject(w, r.Context(), 503)
 			return
 		}
 		rc, e := attempt.Exchange(func(ctx context.Context) (io.ReadCloser, error) { return exchange(ctx, model, body) })
@@ -116,7 +117,7 @@ func flightWithLog(connection string, log dispatcher.Log, exchange Exchange, obs
 			if rc != nil {
 				_ = rc.Close()
 			}
-			reject(w, 502)
+			reject(w, r.Context(), 502)
 			return
 		}
 		closeBody := sync.OnceFunc(func() { _ = rc.Close() })
@@ -125,12 +126,12 @@ func flightWithLog(connection string, log dispatcher.Log, exchange Exchange, obs
 		raw, e = io.ReadAll(io.LimitReader(rc, maxReply+1))
 		closeBody()
 		if e != nil || len(raw) > maxReply || ctx.Err() != nil {
-			reject(w, 502)
+			reject(w, r.Context(), 502)
 			return
 		}
 		images, e := project(raw)
 		if e != nil || ctx.Err() != nil {
-			reject(w, 502)
+			reject(w, r.Context(), 502)
 			return
 		}
 		attempt.Completed(nil)
@@ -166,9 +167,9 @@ func flightWithLog(connection string, log dispatcher.Log, exchange Exchange, obs
 		}
 	})
 }
-func reject(w http.ResponseWriter, code int) {
+func reject(w http.ResponseWriter, ctx context.Context, code int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(code)
-	_, _ = io.WriteString(w, `{"error":{"message":"image request could not be completed"}}`)
+	_, _ = w.Write(apierr.Object(ctx, apierr.Pair("message", "image request could not be completed")))
 }

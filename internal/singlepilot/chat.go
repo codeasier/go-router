@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/codeasier/go-router/internal/apierr"
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/catalog"
 	"github.com/codeasier/go-router/internal/dispatcher"
@@ -515,29 +516,29 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 		case "/v1/messages":
 			protocol = catalog.ProtocolMessages
 		default:
-			reject(w, 404, "unknown route")
+			reject(w, r.Context(), 404, "unknown route")
 			return
 		}
 		native := protocol != catalog.ProtocolChat
 		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || media != "application/json" || len(r.Header.Values("Content-Type")) != 1 || r.URL.RawQuery != "" || r.URL.ForceQuery {
-			reject(w, 400, "invalid Chat request")
+			reject(w, r.Context(), 400, "invalid Chat request")
 			return
 		}
 		select {
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
 		default:
-			reject(w, 503, "inference capacity reached")
+			reject(w, r.Context(), 503, "inference capacity reached")
 			return
 		}
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 		if err != nil {
 			var size *http.MaxBytesError
 			if errors.As(err, &size) {
-				reject(w, 413, "Chat body too large")
+				reject(w, r.Context(), 413, "Chat body too large")
 			} else {
-				reject(w, 400, "invalid Chat body")
+				reject(w, r.Context(), 400, "invalid Chat body")
 			}
 			return
 		}
@@ -549,7 +550,7 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 		}
 		input, err := parse(body)
 		if err != nil {
-			reject(w, 400, "invalid Chat body")
+			reject(w, r.Context(), 400, "invalid Chat body")
 			return
 		}
 		// Resolve the published name to an ordered attempt plan. Aliases stay
@@ -562,13 +563,13 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 		} else {
 			model, lookupErr := registry.Lookup(input.Model())
 			if lookupErr != nil {
-				reject(w, 404, "unknown model")
+				reject(w, r.Context(), 404, "unknown model")
 				return
 			}
 			plan, err = routing.Resolve(model.ID, routes, options.Combos)
 		}
 		if err != nil || len(plan) == 0 {
-			reject(w, 404, "unknown model")
+			reject(w, r.Context(), 404, "unknown model")
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
@@ -583,7 +584,7 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 			connection, known := byRoute[routeKey{route.Provider, route.ConnectionID}]
 			model, lookupErr := registry.Lookup(route.Model)
 			if !known || lookupErr != nil {
-				reject(w, 503, "route configuration unavailable")
+				reject(w, r.Context(), 503, "route configuration unavailable")
 				return
 			}
 			// Each target negotiates its own model, protocol and session from
@@ -617,7 +618,7 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 			converted := target != protocol
 			var nonce [16]byte
 			if _, err = rand.Read(nonce[:]); err != nil {
-				reject(w, 503, "could not allocate request ID")
+				reject(w, r.Context(), 503, "could not allocate request ID")
 				return
 			}
 			attemptID := hex.EncodeToString(nonce[:])
@@ -636,7 +637,7 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 			attempt, err := dispatcher.Begin(ctx, log, attemptlog.Intent{RequestID: requestID, AttemptID: attemptID, Provider: model.ProviderID,
 				Model: model.ID, ConnectionID: connection.connectionID(), Operation: target, BodyDigest: request.BodyDigest()})
 			if err != nil {
-				reject(w, 503, "dispatch journal unavailable")
+				reject(w, r.Context(), 503, "dispatch journal unavailable")
 				return
 			}
 			dispatched = true
@@ -677,14 +678,14 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 				response, err := attempt.RoundTrip(transport, outbound)
 				if err != nil {
 					if errors.Is(err, attemptlog.ErrInvalid) || errors.Is(err, dispatcher.ErrState) {
-						reject(w, 503, "upstream configuration unavailable")
+						reject(w, r.Context(), 503, "upstream configuration unavailable")
 						return false
 					}
 					if dispatcher.FallbackAllowed(attempt.Outcome().Execution) && !wrote && ctx.Err() == nil {
 						return true
 					}
 					if attempt.Outcome().Execution == attemptlog.RejectedWithoutExecution && ctx.Err() == nil {
-						reject(w, http.StatusBadGateway, "upstream rejected this request without execution")
+						reject(w, r.Context(), http.StatusBadGateway, "upstream rejected this request without execution")
 						return false
 					}
 					upstreamFailure(w, ctx, err)
@@ -717,16 +718,16 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 					if ctx.Err() == nil && errors.Is(err, openaichat.ErrHTTPStatus) {
 						switch {
 						case observation.HTTPStatus == http.StatusTooManyRequests:
-							reject(w, http.StatusTooManyRequests, "upstream rate limited")
+							reject(w, r.Context(), http.StatusTooManyRequests, "upstream rate limited")
 							return false
 						case managedVolce != nil && (observation.HTTPStatus == http.StatusBadRequest ||
 							observation.HTTPStatus == http.StatusNotFound || observation.HTTPStatus == http.StatusUnprocessableEntity):
-							reject(w, observation.HTTPStatus, "upstream rejected this request for the configured model and protocol")
+							reject(w, r.Context(), observation.HTTPStatus, "upstream rejected this request for the configured model and protocol")
 							return false
 						case connection.openCodeConnection != "" && observation.HTTPStatus == http.StatusBadRequest:
 							// Keep the native request-error classification, not the
 							// provider's body, headers, or a new dispatch attempt.
-							reject(w, http.StatusBadRequest, "upstream rejected Chat request")
+							reject(w, r.Context(), http.StatusBadRequest, "upstream rejected Chat request")
 							return false
 						}
 					}
@@ -743,14 +744,14 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 			}
 		}
 		if !dispatched {
-			reject(w, 400, "invalid Chat body")
+			reject(w, r.Context(), 400, "invalid Chat body")
 			return
 		}
 		if last == attemptlog.RejectedWithoutExecution {
-			reject(w, http.StatusBadGateway, "upstream rejected this request without execution")
+			reject(w, r.Context(), http.StatusBadGateway, "upstream rejected this request without execution")
 			return
 		}
-		reject(w, http.StatusServiceUnavailable, "upstream configuration unavailable")
+		reject(w, r.Context(), http.StatusServiceUnavailable, "upstream configuration unavailable")
 	}
 	mux.HandleFunc("POST /v1/chat/completions", dispatch)
 	mux.HandleFunc("POST /v1/responses", dispatch)
@@ -765,8 +766,8 @@ func reply(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
-func reject(w http.ResponseWriter, status int, message string) {
-	reply(w, status, map[string]any{"error": map[string]string{"message": message}})
+func reject(w http.ResponseWriter, ctx context.Context, status int, message string) {
+	reply(w, status, map[string]any{"error": apierr.Detail(ctx, map[string]string{"message": message})})
 }
 
 func upstreamFailure(w http.ResponseWriter, ctx context.Context, err error) {
@@ -775,8 +776,8 @@ func upstreamFailure(w http.ResponseWriter, ctx context.Context, err error) {
 	}
 	var timeout interface{ Timeout() bool }
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) {
-		reject(w, 504, "upstream timeout")
+		reject(w, ctx, 504, "upstream timeout")
 		return
 	}
-	reject(w, 502, "invalid upstream response")
+	reject(w, ctx, 502, "invalid upstream response")
 }

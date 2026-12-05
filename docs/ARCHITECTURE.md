@@ -161,6 +161,14 @@ Implemented in `Dockerfile` (distroless `nonroot`, no shell, read-only root file
 - Liveness and readiness probes stay unauthenticated so a supervisor can observe a node; the management listener keeps its own keys and the metrics listener stays loopback-only.
 - See [ADR 0008](adr/0008-ingress-authentication.md) and [`docs/ingress-auth.md`](ingress-auth.md).
 
+## 9.2 Request identifiers in error envelopes
+
+- `internal/apierr` renders every gateway error envelope: `request_id` is appended last inside the `error` object, values are JSON-escaped, and a mid-stream SSE error frame carries it as well.
+- The member appears only when the listener middleware allocated an identifier, so a handler mounted without instrumentation is byte-identical to before and no response advertises an empty correlation key.
+- Writers that already build a map keep it (`apierr.Detail`); literal writers use `apierr.Object`, `apierr.Flat`, `apierr.Frame` and `apierr.Data`. No handler imports another handler.
+- Text/plain refusals — management API, metrics listener, local Host/Origin check, drain gate, failed identifier allocation — keep their bodies and rely on the `X-Request-ID` header.
+- See [ADR 0009](adr/0009-request-identifiers-in-error-envelopes.md).
+
 ## 10.1 Outbound destinations
 
 - An operator-supplied upstream URL is a destination decision, not only a syntax check.

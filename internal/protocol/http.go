@@ -7,6 +7,8 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+
+	"github.com/codeasier/go-router/internal/apierr"
 )
 
 func FormatForPath(p string) string {
@@ -44,38 +46,38 @@ func Wrap(provider, model, target string, next http.Handler) http.Handler {
 		}
 		media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || len(r.Header.Values("Content-Type")) != 1 || media != "application/json" || r.URL.RawQuery != "" || r.URL.ForceQuery {
-			conversionFailure(w, 400)
+			conversionFailure(w, r.Context(), 400)
 			return
 		}
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBody))
 		if err != nil {
-			conversionFailure(w, 400)
+			conversionFailure(w, r.Context(), 400)
 			return
 		}
 		b, err := Decode(raw)
 		if err != nil {
-			conversionFailure(w, 400)
+			conversionFailure(w, r.Context(), 400)
 			return
 		}
 		if err = checkRouting(b); err != nil {
-			conversionFailure(w, 400)
+			conversionFailure(w, r.Context(), 400)
 			return
 		}
 		id := text(b["model"])
 		if id != model && id != provider+"/"+model {
-			conversionFailure(w, 404)
+			conversionFailure(w, r.Context(), 404)
 			return
 		}
 		stream := b["stream"] == true
 		codec, body, err := Prepare(r.Context(), Options{Provider: provider, Model: model, Source: source, Target: target, Stream: stream, TranslateOnly: true}, raw)
 		if err != nil {
-			conversionFailure(w, 400)
+			conversionFailure(w, r.Context(), 400)
 			return
 		}
 		if provider == "trae" || provider == "trae-enterprise" || provider == "antigravity" {
 			body, err = ProjectText(body)
 			if err != nil {
-				conversionFailure(w, 400)
+				conversionFailure(w, r.Context(), 400)
 				return
 			}
 		}
@@ -100,10 +102,10 @@ func checkRouting(b object) error {
 	}
 	return nil
 }
-func conversionFailure(w http.ResponseWriter, code int) {
+func conversionFailure(w http.ResponseWriter, ctx context.Context, code int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	_, _ = io.WriteString(w, `{"error":{"type":"invalid_request_error","message":"protocol conversion failed"}}`)
+	_, _ = w.Write(apierr.Object(ctx, apierr.Pair("type", "invalid_request_error"), apierr.Pair("message", "protocol conversion failed")))
 }
 
 type convertWriter struct {
@@ -222,7 +224,7 @@ func (w *convertWriter) finish() {
 	}
 	if w.err != nil || w.ctx.Err() != nil {
 		if !w.started {
-			conversionFailure(w.parent, 502)
+			conversionFailure(w.parent, w.ctx, 502)
 		} else {
 			panic(http.ErrAbortHandler)
 		}
@@ -231,7 +233,7 @@ func (w *convertWriter) finish() {
 	if w.streaming {
 		if !w.terminal {
 			if !w.started {
-				conversionFailure(w.parent, 502)
+				conversionFailure(w.parent, w.ctx, 502)
 			} else {
 				panic(http.ErrAbortHandler)
 			}
@@ -240,7 +242,7 @@ func (w *convertWriter) finish() {
 	}
 	raw, err := w.codec.JSON(w.ctx, w.buffer.Bytes(), strings.HasPrefix(w.header.Get("Content-Type"), "text/event-stream"))
 	if err != nil {
-		conversionFailure(w.parent, 502)
+		conversionFailure(w.parent, w.ctx, 502)
 		return
 	}
 	for k, v := range w.header {
