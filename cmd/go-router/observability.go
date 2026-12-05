@@ -12,6 +12,7 @@ import (
 	"github.com/codeasier/go-router/internal/attemptlog"
 	"github.com/codeasier/go-router/internal/ingress"
 	"github.com/codeasier/go-router/internal/observability"
+	"github.com/codeasier/go-router/internal/ratelimit"
 	"github.com/codeasier/go-router/internal/server"
 )
 
@@ -30,6 +31,7 @@ type nodeObservability struct {
 	attempts  *observability.AttemptObserver
 	gate      *readinessGate
 	ingress   *ingress.Authenticator
+	limiter   *ratelimit.Limiter
 }
 
 func newNodeObservability(logger *slog.Logger) nodeObservability {
@@ -60,6 +62,12 @@ func (o nodeObservability) withIngress(auth *ingress.Authenticator) nodeObservab
 	return o
 }
 
+// withLimiter returns a copy that rate limits inference requests.
+func (o nodeObservability) withLimiter(limiter *ratelimit.Limiter) nodeObservability {
+	o.limiter = limiter
+	return o
+}
+
 // listener returns the shared state for one listener. The listener name is not
 // configurable: each server constructor knows which listener it builds.
 func (o nodeObservability) listener() server.ListenerOptions {
@@ -72,12 +80,14 @@ func (o nodeObservability) listener() server.ListenerOptions {
 }
 
 // inference returns the shared state for an inference listener: the signals of
-// listener() plus ingress authentication. The management and metrics listeners
-// keep listener(): they authenticate separately, or are loopback-only by
-// construction, and must not adopt the inference key set.
+// listener() plus ingress authentication and the request rate limit. The
+// management and metrics listeners keep listener(): they authenticate
+// separately, or are loopback-only by construction, and must not adopt the
+// inference key set or spend the inference request budget.
 func (o nodeObservability) inference() server.ListenerOptions {
 	opts := o.listener()
 	opts.Auth = o.ingress
+	opts.Limiter = o.limiter
 	return opts
 }
 

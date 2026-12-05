@@ -34,9 +34,19 @@ func newDefault(addr string, opts ListenerOptions) *Server {
 
 	return &Server{
 		httpServer: &http.Server{
-			Addr:              addr,
-			Handler:           opts.wrap(observability.ListenerInference, opts.authenticated(mux)),
+			Addr:    addr,
+			Handler: opts.wrap(observability.ListenerInference, opts.authenticated(opts.limited(mux))),
+			// A slow header set is refused before a handler runs, and the whole
+			// request read is bounded exactly as on the local inference
+			// listeners. Idle connections are reaped.
 			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       10 * time.Second,
+			IdleTimeout:       30 * time.Second,
+			MaxHeaderBytes:    16 << 10,
+			// No WriteTimeout on purpose: a streamed completion may legitimately
+			// outlive any fixed deadline, and cutting it off would truncate a
+			// response the node has already committed to. The drain deadline and
+			// the per-attempt context deadlines bound the work instead.
 		},
 	}
 }

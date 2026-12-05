@@ -82,6 +82,11 @@ Points that matter:
   every inference route; the probes stay open. Without keys the listener is
   unauthenticated, and a non-loopback bind logs a warning. See
   [`docs/ingress-auth.md`](ingress-auth.md).
+- **A request rate limit is opt-in.** `-ingress-rate-limit` (requests per
+  second) and `-ingress-rate-burst` bound one token bucket per inference
+  listener; the probes stay open and a refused request never reaches handler
+  state. Without a rate the listener is unlimited. See
+  [`docs/rate-limits.md`](rate-limits.md).
 
 ### Verifying an image
 

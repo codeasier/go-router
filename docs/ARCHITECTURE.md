@@ -169,6 +169,14 @@ Implemented in `Dockerfile` (distroless `nonroot`, no shell, read-only root file
 - Text/plain refusals — management API, metrics listener, local Host/Origin check, drain gate, failed identifier allocation — keep their bodies and rely on the `X-Request-ID` header.
 - See [ADR 0009](adr/0009-request-identifiers-in-error-envelopes.md).
 
+## 9.3 Inference listener limits
+
+- `internal/ratelimit` is one token bucket per inference listener, opt-in through `-ingress-rate-limit` (requests per second, `0` disables) and `-ingress-rate-burst` (`0` derives it from the rate). The bucket starts full and both flags are validated with fixed bounds; a burst without a rate is a configuration error.
+- It runs inside instrumentation, after ingress authentication and outside the route mux, so a refusal is counted, logged and identified, a drain and a locality failure and an unauthenticated request never spend a token, and no handler state changes. Probes are exempt; the management and metrics listeners do not use it.
+- A refusal is `429` with `Retry-After` in whole seconds, `Cache-Control: no-store` and `{"error":{"message":"rate limit exceeded","request_id":"<id>"}}`. It is one bucket per listener: not per key, per client or per route, and not a quota, a meter or a billing input.
+- The default inference listener also bounds `ReadTimeout` (10s), `IdleTimeout` (30s) and `MaxHeaderBytes` (16 KiB) like the local listeners. It deliberately has no `WriteTimeout`: the drain deadline and the per-attempt context deadlines bound the work instead of truncating a committed stream.
+- See [ADR 0010](adr/0010-inference-listener-limits.md) and [`docs/rate-limits.md`](rate-limits.md).
+
 ## 10.1 Outbound destinations
 
 - An operator-supplied upstream URL is a destination decision, not only a syntax check.
