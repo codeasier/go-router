@@ -290,7 +290,7 @@ func (f *flight) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		failure(w, r.Context(), 502, "invalid embedding response")
 		return
 	}
-	attempt.Completed(dispatcher.ChatUsage(result.Usage))
+	attempt.Completed(dispatcher.ChatUsage(result.Usage, nil))
 	if f.usage != nil && result.Usage != nil {
 		f.usage(id, *result.Usage)
 	}

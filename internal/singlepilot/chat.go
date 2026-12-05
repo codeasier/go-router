@@ -710,7 +710,7 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 					return nil
 				})
 				if err == nil && observation.Complete {
-					attempt.Completed(dispatcher.ChatUsage(observation.Usage))
+					attempt.Completed(dispatcher.ChatUsage(observation.Usage, observation.UsageDetails))
 				}
 				if err != nil && started && (managedVolce != nil || converted || connection.upstreamProtocol == codec.Responses) {
 					// Never report a partial native stream as a clean HTTP completion.

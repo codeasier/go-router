@@ -15,6 +15,14 @@ type Usage struct {
 	TotalTokens      int64 `json:"total_tokens"`
 }
 
+// UsageDetails carries the optional upstream detail counters of one usage
+// object. A nil pointer means the upstream did not report that counter, or
+// reported it in a way this adapter refuses to trust; it is never zero-filled.
+type UsageDetails struct {
+	CachedPromptTokens        *int64
+	ReasoningCompletionTokens *int64
+}
+
 type Payload struct {
 	Object  string            `json:"object"`
 	Choices []json.RawMessage `json:"choices"`
@@ -157,4 +165,48 @@ func (p Payload) ConfirmedUsage() *Usage {
 		return nil
 	}
 	return &Usage{PromptTokens: *prompt, CompletionTokens: *completion, TotalTokens: *total}
+}
+
+// ConfirmedUsageDetails reads the optional detail counters of the same usage
+// object. It is a companion to ConfirmedUsage, not a replacement: details are
+// only reported next to validated core counters, an ambiguous container or an
+// untrustworthy member leaves that counter unknown, and nothing here can turn
+// an unknown counter into a number. Callers must not record details for a
+// payload whose ConfirmedUsage is nil.
+func (p Payload) ConfirmedUsageDetails() *UsageDetails {
+	if p.ConfirmedUsage() == nil {
+		return nil
+	}
+	containers, ok := uniqueJSONFields(p.Usage, "prompt_tokens_details", "completion_tokens_details")
+	if !ok {
+		return nil
+	}
+	cached, _ := detailCounter(containers["prompt_tokens_details"], "cached_tokens")
+	reasoning, _ := detailCounter(containers["completion_tokens_details"], "reasoning_tokens")
+	if cached == nil && reasoning == nil {
+		return nil
+	}
+	return &UsageDetails{CachedPromptTokens: cached, ReasoningCompletionTokens: reasoning}
+}
+
+// detailCounter reads one non-negative integer member of an optional detail
+// object. A missing object, a value that is not an object, an ambiguous member
+// and a value that is not a non-negative integer all leave the counter unknown.
+func detailCounter(raw json.RawMessage, key string) (*int64, bool) {
+	if len(raw) == 0 || raw[0] != '{' {
+		return nil, false
+	}
+	fields, ok := uniqueJSONFields(raw, key)
+	if !ok {
+		return nil, false
+	}
+	value, present := fields[key]
+	if !present || len(value) == 0 || bytes.Equal(value, []byte("null")) {
+		return nil, false
+	}
+	var n int64
+	if json.Unmarshal(value, &n) != nil || n < 0 {
+		return nil, false
+	}
+	return &n, true
 }
