@@ -5,10 +5,16 @@ was merged through [PR #84](https://github.com/codeasier/go-router/pull/84)
 at `531e33c`; the execution-facts and routing follow-up was merged through
 [PR #86](https://github.com/codeasier/go-router/pull/86) at `a877d15`; the
 storage and import batch was merged through
-[PR #87](https://github.com/codeasier/go-router/pull/87) at `4bf8bd0`. The admin
-API batch below is currently a local worktree on `feat/issue-16-admin-api`
-(base `origin/main@4bf8bd0`). It does not declare an issue, milestone or core v1
-complete. The original acceptance criteria in [GOALS](GOALS.md) and the
+[PR #87](https://github.com/codeasier/go-router/pull/87) at `4bf8bd0`; the admin
+API batch through [PR #88](https://github.com/codeasier/go-router/pull/88) at
+`26ee767`, observability through
+[PR #89](https://github.com/codeasier/go-router/pull/89) at `d6015af`, packaging
+and the security review through
+[PR #90](https://github.com/codeasier/go-router/pull/90) at `a985514`, and the
+M1.1 batches through
+[PR #91](https://github.com/codeasier/go-router/pull/91)–[PR #95](https://github.com/codeasier/go-router/pull/95)
+at `b565245`. Nothing here declares an issue, milestone or core v1 complete.
+The original acceptance criteria in [GOALS](GOALS.md) and the
 [roadmap](ROADMAP.md) still apply.
 
 | Acceptance item | Implemented and verified here | Still required |
@@ -19,8 +25,8 @@ complete. The original acceptance criteria in [GOALS](GOALS.md) and the
 | #4: dispatcher and durable execution facts | Shared one-shot boundary across implemented handlers; immutable synced outcomes; four evidence classes; missing final recovers UNKNOWN; cancellation closes bodies; outcome failure fences new dispatch; AST bypass guard | Merged in PR #86; billing/account settlement and extended usage coverage belong to later work |
 | #13: combos, request-scoped fallback and account priority | Immutable routing snapshot with per-connection priority and eligibility, published combos over canonical models, one receipt and one outcome per attempt, continuation only after `NOT_SENT` or a trusted refusal, no continuation after `UNKNOWN`/`EXECUTED`/429/cancellation, no continuation after client bytes, observed usage aggregation | Merged in PR #86; operator publication of combos/priorities (connection management, #16/M3); cross-flight combos over unregistered OAuth handlers; quota/health-aware scheduling; live-provider fallback evidence |
 | #14: SQLite driver, schema and migrations | `internal/store` on pure-Go `modernc.org/sqlite`; one writer with `BEGIN IMMEDIATE`, `query_only` reader pool, WAL, `synchronous=FULL`, 5s busy timeout; versioned migrations with checksums and fail-closed verification; configuration and telemetry tables; sealed-only connection secrets; append-only `dispatch_records`; driver comparison benchmark | Merged in PR #87; key distribution, retention and archival policy; the store is read only through the opt-in admin API, never by an inference path |
-| #16: minimal admin API | `internal/adminapi` over `internal/store`: read-only providers and usage summaries, connection CRUD, secret-free responses (opaque `credential_ref`, sealed-secret presence only, metadata, credential reference and base URL re-validated before they are echoed), fixed error text, bounded bodies, windows and scans; `internal/server` mounts it only with `-admin-store`, adds a capability-less service-key class that is `403` on every admin route, refuses an unmatched admin path before the `404` and keeps the read/write key split; `Repos.UsageSummary` aggregates `usage_events` with all-or-unknown counters, an explicit truncation flag and a count of unparsable timestamps | Commit, PR, remote CI and merge evidence; provider-node and other configuration writes; secret rotation and key distribution; retention and archival policy; not deployed |
-| #15: repositories and read-only 9router import | Typed validated repositories for connections, provider nodes, aliases, combos and settings; `internal/import9r` reads a snapshot through a read-only foreign handle, refuses protected data directories without approval, maps legacy provider IDs, never copies credential material, is create-only and idempotent, supports dry run and reports conflicts, malformed rows, duplicates and skipped objects | Merged in PR #87; an operator-approved dry run against a real snapshot; connection models, usage history and service keys are deliberately not imported |
+| #16: minimal admin API | `internal/adminapi` over `internal/store`: read-only providers and usage summaries, connection CRUD, secret-free responses (opaque `credential_ref`, sealed-secret presence only, metadata, credential reference and base URL re-validated before they are echoed), fixed error text, bounded bodies, windows and scans; `internal/server` mounts it only with `-admin-store`, adds a capability-less service-key class that is `403` on every admin route, refuses an unmatched admin path before the `404` and keeps the read/write key split; `Repos.UsageSummary` aggregates `usage_events` with all-or-unknown counters, an explicit truncation flag and a count of unparsable timestamps | Merged in PR #88; provider-node and other configuration writes; secret rotation and key distribution; retention and archival policy; not deployed |
+| #5: OpenAI-compatible chat completions and models endpoints | `GET /v1/models` and `POST /v1/chat/completions` (streaming and non-streaming) on `internal/singlepilot`; tool-call correlation and argument compaction, byte-exact adapter goldens for non-streaming and SSE (`internal/openaichat/testdata`), all-or-unknown usage extraction, client error envelopes with mapped statuses, and cancellation that closes the upstream body. This branch adds the missing error event (ADR 0013): an interrupted generic or native-Chat stream ends with one identified `event: error` frame — `upstream_error`, `incomplete_upstream_stream` or `invalid_upstream_response`, fixed messages, no upstream body, status or header — and never a fabricated `[DONE]`. It also adds the route-boundary goldens (`internal/singlepilot/testdata/route-completion.{json,sse}`): the client body is byte-identical to the upstream body for non-streaming and SSE, upstream comments are not relayed, image/audio content parts and unknown top-level fields survive verbatim, a route-level client disconnect closes the upstream body exactly once with an incomplete `UNKNOWN` outcome and a cancelled upstream request context, and `internal/chatwire` now pins its SSE field strictness (only `data`, comments and `event: error`; `id:`, `retry:`, other named events, repeated or empty event names and unterminated frames invalidate the stream) | Chat-lane usage drops `prompt_tokens_details.cached_tokens` and `completion_tokens_details.reasoning_tokens`; no client-visible error event on the managed-Volce, converted and Responses-upstream lanes, which still abort the connection; no reference-backed decision on whether `id:`, `retry:` and named non-error events should be tolerated instead of invalidating the stream | Typed validated repositories for connections, provider nodes, aliases, combos and settings; `internal/import9r` reads a snapshot through a read-only foreign handle, refuses protected data directories without approval, maps legacy provider IDs, never copies credential material, is create-only and idempotent, supports dry run and reports conflicts, malformed rows, duplicates and skipped objects | Merged in PR #87; an operator-approved dry run against a real snapshot; connection models, usage history and service keys are deliberately not imported |
 
 ## Verification
 
@@ -114,6 +120,15 @@ by these tests.
 - #16: the minimal admin API is implemented locally as an opt-in, loopback-only
   listener surface and is not deployed. Provider-node and other configuration
   writes, secret rotation, key distribution and retention policy remain open.
+- #5: an interrupted Chat stream on the generic and native-Chat lanes now ends
+  with one identified error event and never a fabricated terminal frame
+  (ADR 0013, this branch), and the route boundary is pinned by goldens for
+  byte-identical JSON and SSE delivery, comment handling, image/audio and
+  unknown-field preservation, route-level disconnect with a closed upstream
+  body, and `internal/chatwire` SSE field strictness. The managed-Volce,
+  converted and Responses-upstream lanes still abort the connection, and the
+  Chat-lane usage details and the SSE field-tolerance decision listed in the
+  table remain open.
 - #17: observability and operations were merged in PR #89: a dependency-free
   Prometheus exposition on an opt-in loopback metrics listener (`-metrics-addr`,
   optional `-pprof`), locally allocated request IDs with structured access and
@@ -142,8 +157,9 @@ by these tests.
   line > environment > file > default, the same allowlist as the environment,
   no secrets, strict parsing with value-free diagnostics, and
   `gopkg.in/yaml.v3` as the only new direct dependency. Not deployed.
-  Per-model or per-route authorization and per-caller rate fairness remain open,
-  so #2 stays open.
+  All four M1.1 acceptance criteria are met on `main`; per-model or per-route
+  authorization and per-caller rate fairness were never part of the issue's
+  scope or criteria and are tracked as later work, not as a #2 gap.
 - #18: packaging and the security review were merged in PR #90: a distroless non-root image with a read-only root filesystem and an
   unprivileged container smoke, a hardened systemd example, an outbound
   destination policy for operator-supplied upstreams (`internal/netpolicy`,

@@ -185,6 +185,14 @@ Implemented in `Dockerfile` (distroless `nonroot`, no shell, read-only root file
 - `-config-file` (or `GO_ROUTER_CONFIG_FILE`) names one YAML document of flag names and scalar values. Precedence is command line, then environment, then file, then default; the file may set only allowlisted serving flags, may not name itself, and carries no secrets. The loader refuses a non-regular or oversized file, a second document, a duplicate key, a non-scalar, an alias and a null, with diagnostics that name the key and never echo a value. `gopkg.in/yaml.v3` is the only new direct dependency, and YAML being a superset of JSON means the same loader accepts JSON.
 - See [ADR 0011](adr/0011-configuration-surface.md), [ADR 0012](adr/0012-startup-configuration-file.md) and [`docs/configuration.md`](configuration.md).
 
+## 9.5 Interrupted Chat streams
+
+- An interrupted Chat stream on the generic and native-Chat lanes ends with exactly one identified event: `event: error` with `{"error":{"code":…,"message":…,"request_id":…}}`, rendered by `internal/apierr`. The code is `upstream_error`, `incomplete_upstream_stream` or `invalid_upstream_response`; messages are fixed text and no upstream body, status, header or provider message is forwarded.
+- A `[DONE]` is never fabricated for an interrupted stream, and the attempt classification is unchanged: one outcome, no continuation to another target.
+- Nothing is written when the committed media was not `text/event-stream`, when the client context is already done, or when the failure was delivering bytes to that client. A per-attempt deadline that expires while the client is still connected is still reported.
+- Managed Volce, converted targets and Responses upstreams still abort the connection with `http.ErrAbortHandler` instead of ending it cleanly; they do not yet emit an error event.
+- See [ADR 0013](adr/0013-interrupted-stream-error-event.md).
+
 ## 10.1 Outbound destinations
 
 - An operator-supplied upstream URL is a destination decision, not only a syntax check.

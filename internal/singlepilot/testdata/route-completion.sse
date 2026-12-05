@@ -1,0 +1,5 @@
+data: {"id":"route-fixture","object":"chat.completion.chunk","model":"catalog/model","choices":[{"index":0,"delta":{"content":"upstream","tool_calls":[{"index":0,"id":"route-call","type":"function","function":{"name":"probe","arguments":"{\"x\":1}"}}]},"finish_reason":"tool_calls"}]}
+
+data: {"id":"route-fixture","object":"chat.completion.chunk","model":"catalog/model","choices":[],"usage":{"prompt_tokens":8,"completion_tokens":3,"total_tokens":11}}
+
+data: [DONE]
