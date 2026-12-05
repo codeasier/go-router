@@ -87,7 +87,10 @@ func TestChatDispatch(t *testing.T) {
 			if w.Code != tc.status || calls != tc.calls || !strings.Contains(w.Body.String(), tc.want) {
 				t.Fatalf("status %d calls %d body %q", w.Code, calls, w.Body.String())
 			}
-			if (tc.name == "interrupted SSE" && strings.Contains(w.Body.String(), "[DONE]")) || strings.Contains(w.Body.String(), "sensitive-refused") || w.Header().Get("Location") != "" {
+			if tc.name == "interrupted SSE" && (strings.Contains(w.Body.String(), "[DONE]") || !strings.Contains(w.Body.String(), "event: error\ndata: ")) {
+				t.Fatal("an interrupted stream must end with an error event and never a terminal frame")
+			}
+			if strings.Contains(w.Body.String(), "sensitive-refused") || w.Header().Get("Location") != "" {
 				t.Fatal("unexpected replay or upstream metadata")
 			}
 		})

@@ -692,11 +692,13 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 					return false
 				}
 				started := false
+				streamed := false
 				observation, err := request.DecodeMedia(ctx, response, func(media string, data []byte) error {
 					if !started {
 						w.Header().Set("Cache-Control", "no-store")
 						w.Header().Set("Content-Type", media)
 						started = true
+						streamed = media == "text/event-stream"
 						wrote = true
 					}
 					if _, err := w.Write(data); err != nil {
@@ -713,6 +715,15 @@ func routedConnectionRoutes(log journal, transport http.RoundTripper, timeout ti
 				if err != nil && started && (managedVolce != nil || converted || connection.upstreamProtocol == codec.Responses) {
 					// Never report a partial native stream as a clean HTTP completion.
 					panic(http.ErrAbortHandler)
+				}
+				if err != nil && started {
+					// The remaining lane already committed frames to a Chat
+					// client. Ending it cleanly would let that client read a
+					// truncated stream as a completed response, so the stream
+					// ends with one identified error event and never a
+					// fabricated [DONE].
+					reportStreamFailure(w, r.Context(), streamed, err)
+					return false
 				}
 				if err != nil && !started {
 					if ctx.Err() == nil && errors.Is(err, openaichat.ErrHTTPStatus) {
@@ -780,4 +791,27 @@ func upstreamFailure(w http.ResponseWriter, ctx context.Context, err error) {
 		return
 	}
 	reject(w, ctx, 502, "invalid upstream response")
+}
+
+// reportStreamFailure ends an interrupted Chat stream with one identified SSE
+// error event. It writes nothing when the committed media was not an event
+// stream, when the client is already gone, or when the failure was delivering
+// bytes to that client. The event carries a fixed code and message: an upstream
+// body, status or header is never forwarded, and no terminal frame is invented.
+func reportStreamFailure(w http.ResponseWriter, clientCtx context.Context, streamed bool, err error) {
+	if !streamed || clientCtx.Err() != nil || errors.Is(err, openaichat.ErrDelivery) {
+		return
+	}
+	code, message := "invalid_upstream_response", "invalid upstream response"
+	switch {
+	case errors.Is(err, openaichat.ErrUpstreamError):
+		code, message = "upstream_error", "upstream reported an error during the stream"
+	case errors.Is(err, openaichat.ErrIncompleteSSE):
+		code, message = "incomplete_upstream_stream", "upstream stream did not complete"
+	}
+	if _, writeErr := w.Write(apierr.Frame("error", apierr.Object(clientCtx,
+		apierr.Pair("code", code), apierr.Pair("message", message)))); writeErr != nil {
+		return
+	}
+	_ = http.NewResponseController(w).Flush()
 }
