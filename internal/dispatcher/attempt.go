@@ -51,7 +51,7 @@ func Begin(ctx context.Context, log Log, intent attemptlog.Intent) (*Attempt, er
 	if err := log.RecordIntent(intent); err != nil {
 		return nil, err
 	}
-	return &Attempt{ctx: ctx, log: log, id: intent.AttemptID, outcome: attemptlog.Outcome{Execution: attemptlog.NotSent}}, nil
+	return &Attempt{ctx: ctx, log: log, id: intent.AttemptID, outcome: attemptlog.Outcome{Execution: attemptlog.NotSent, UsageSource: attemptlog.UsageUnknown}}, nil
 }
 
 // Send calls the trusted executor at most once. Entering the executor makes
@@ -129,6 +129,9 @@ func (a *Attempt) Completed(usage *attemptlog.Usage) {
 	defer a.mu.Unlock()
 	if a.sent && !a.finished && a.outcome.Execution == attemptlog.Unknown {
 		a.outcome.Execution, a.outcome.Complete, a.outcome.Usage = attemptlog.Executed, true, usage
+		if usage != nil {
+			a.outcome.UsageSource = attemptlog.UsageUpstream
+		}
 	}
 }
 
@@ -176,11 +179,19 @@ func (a *Attempt) EndHTTP() {
 	}
 }
 
-func ChatUsage(u *chatwire.Usage) *attemptlog.Usage {
+// ChatUsage maps validated original Chat counters and their optional detail
+// counters. A nil usage stays unknown, and a detail counter the upstream did
+// not report stays nil rather than becoming a zero.
+func ChatUsage(u *chatwire.Usage, d *chatwire.UsageDetails) *attemptlog.Usage {
 	if u == nil {
 		return nil
 	}
-	return &attemptlog.Usage{InputTokens: &u.PromptTokens, OutputTokens: &u.CompletionTokens, TotalTokens: &u.TotalTokens}
+	out := &attemptlog.Usage{InputTokens: &u.PromptTokens, OutputTokens: &u.CompletionTokens, TotalTokens: &u.TotalTokens}
+	if d != nil {
+		out.CachedInput = d.CachedPromptTokens
+		out.ReasoningOutput = d.ReasoningCompletionTokens
+	}
+	return out
 }
 
 type cancelBody struct {

@@ -32,6 +32,9 @@ type Observation struct {
 	HTTPStatus int
 	Complete   bool
 	Usage      *Usage
+	// UsageDetails accompanies a validated Usage and is nil whenever Usage is
+	// nil: detail counters are never reported without their core counters.
+	UsageDetails *chatwire.UsageDetails
 }
 
 // Decode takes ownership of response.Body and closes it on every path.
@@ -87,16 +90,18 @@ func (p *Prepared) DecodeMedia(ctx context.Context, response *http.Response, emi
 		projection = &nativeChatResponse{promptTokens: p.nativePromptEstimate, openCodeGo: p.openCodeGo}
 	}
 	var usage *Usage
+	var details *chatwire.UsageDetails
 	if media == "text/event-stream" {
-		usage, err = decodeStream(ctx, response.Body, sink, projection)
+		usage, details, err = decodeStream(ctx, response.Body, sink, projection)
 	} else {
-		usage, err = decodeJSON(ctx, response.Body, sink, projection)
+		usage, details, err = decodeJSON(ctx, response.Body, sink, projection)
 	}
 	if err != nil {
 		return out, err
 	}
 	out.Complete = true
 	out.Usage = usage
+	out.UsageDetails = details
 	return out, nil
 }
 
@@ -107,52 +112,57 @@ func (n *nativeChatResponse) parsePayload(body []byte, kind string) (chatwire.Pa
 	return chatwire.ParsePayload(body, kind)
 }
 
-func decodeJSON(ctx context.Context, reader io.Reader, emit func([]byte) error, projection *nativeChatResponse) (*Usage, error) {
+func decodeJSON(ctx context.Context, reader io.Reader, emit func([]byte) error, projection *nativeChatResponse) (*Usage, *chatwire.UsageDetails, error) {
 	body, err := io.ReadAll(io.LimitReader(reader, maxResponse+1))
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return nil, nil, ctx.Err()
 	}
 	if err != nil || len(body) > maxResponse {
-		return nil, ErrInvalidResponse
+		return nil, nil, ErrInvalidResponse
 	}
 	p, valid := projection.parsePayload(body, "chat.completion")
 	if !valid && errorPayload(body) {
-		return nil, ErrUpstreamError
+		return nil, nil, ErrUpstreamError
 	}
 	if !valid || len(p.Choices) == 0 {
-		return nil, ErrInvalidResponse
+		return nil, nil, ErrInvalidResponse
 	}
 	usage := originalUsage(p, projection)
+	var details *chatwire.UsageDetails
+	if usage != nil {
+		details = p.ConfirmedUsageDetails()
+	}
 	if projection != nil {
 		body, err = projection.clientJSON(body, false, p.Object == "")
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	if emit != nil && emit(body) != nil {
-		return nil, ErrDelivery
+		return nil, nil, ErrDelivery
 	}
-	return usage, nil
+	return usage, details, nil
 }
 
-func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error, projection *nativeChatResponse) (*Usage, error) {
+func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error, projection *nativeChatResponse) (*Usage, *chatwire.UsageDetails, error) {
 	r := bufio.NewReaderSize(source, chatwire.MaxEvent)
 	remaining := maxResponse
 	var sawChoices, sawUsageFrame bool
 	var usage *Usage
+	var details *chatwire.UsageDetails
 	for ctx.Err() == nil {
 		event, ok := chatwire.NextEvent(r, &remaining)
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if !ok {
 			break
 		}
 		if event.Error {
-			return nil, ErrUpstreamError
+			return nil, nil, ErrUpstreamError
 		}
 		if !event.HasData {
 			continue
@@ -160,7 +170,7 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 		done := bytes.Equal(event.Data, []byte("[DONE]"))
 		if done {
 			if !sawChoices {
-				return nil, ErrIncompleteSSE
+				return nil, nil, ErrIncompleteSSE
 			}
 			if projection != nil {
 				// Finish with the same fixed frame reserved by the native
@@ -170,10 +180,10 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 		} else {
 			p, valid := projection.parsePayload(event.Data, "chat.completion.chunk")
 			if !valid && errorPayload(event.Data) {
-				return nil, ErrUpstreamError
+				return nil, nil, ErrUpstreamError
 			}
 			if !valid || sawUsageFrame {
-				return nil, ErrIncompleteSSE
+				return nil, nil, ErrIncompleteSSE
 			}
 			if len(p.Choices) != 0 {
 				sawChoices = true
@@ -182,18 +192,21 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 				// frame is recognized by this generic adapter.
 			} else {
 				if !sawChoices || len(p.Usage) == 0 {
-					return nil, ErrIncompleteSSE
+					return nil, nil, ErrIncompleteSSE
 				}
 				sawUsageFrame = true
 				usage = originalUsage(p, projection)
+				if usage != nil {
+					details = p.ConfirmedUsageDetails()
+				}
 			}
 			if projection != nil {
 				data, err := projection.clientJSON(event.Data, true, p.Object == "")
 				if err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 				if err := ctx.Err(); err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 				if data == nil {
 					continue
@@ -202,16 +215,16 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 			}
 		}
 		if emit != nil && emit(event.Raw) != nil {
-			return nil, ErrDelivery
+			return nil, nil, ErrDelivery
 		}
 		if done {
-			return usage, nil
+			return usage, details, nil
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return nil, ErrIncompleteSSE
+	return nil, nil, ErrIncompleteSSE
 }
 
 func errorPayload(body []byte) bool {

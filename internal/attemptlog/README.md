@@ -44,6 +44,18 @@ The in-memory index stores attempt IDs and file offsets, not complete records.
 `Lookup` reads and validates the corresponding retained record. Memory still
 grows with retained attempt count; segmentation is not a constant-memory ledger.
 
+## Usage evidence
+
+`Outcome.Usage` holds only validated original upstream counters; a counter the
+upstream did not report stays nil and is never zero-filled. `Outcome.UsageSource`
+records how that evidence was obtained: `upstream` when `Usage` is present,
+`unknown` when no validated usage was observed — absent, ambiguous, estimated,
+negative or inconsistent counters, or no terminal observation at all. An empty
+`usage_source` is a record written before the field existed and stays valid;
+`upstream` without usage or without execution, `unknown` together with usage and
+any other value are refused, and an invalid required outcome still fences new
+dispatch.
+
 ## Compatibility and failure boundaries
 
 An existing unsegmented v1 journal reopens without rewriting its records. After

@@ -11,6 +11,20 @@ const (
 	Unknown                  Execution = "UNKNOWN"
 )
 
+// UsageSource records how the usage evidence of one outcome was obtained. It
+// exists so that coverage is observable: an attempt with no validated usage is
+// recorded as unknown instead of being indistinguishable from a zero.
+type UsageSource string
+
+const (
+	// UsageUpstream means Usage holds validated original upstream counters.
+	UsageUpstream UsageSource = "upstream"
+	// UsageUnknown means no validated usage was observed: absent, ambiguous,
+	// estimated, negative or inconsistent counters, or no terminal observation
+	// at all. It never authorizes a zero.
+	UsageUnknown UsageSource = "unknown"
+)
+
 // Usage contains only validated upstream counters. Missing counters stay nil;
 // totals, prices and billable units are never inferred here.
 type Usage struct {
@@ -23,10 +37,11 @@ type Usage struct {
 }
 
 type Outcome struct {
-	Execution  Execution `json:"execution"`
-	Complete   bool      `json:"complete"`
-	HTTPStatus int       `json:"http_status,omitempty"`
-	Usage      *Usage    `json:"usage,omitempty"`
+	Execution   Execution   `json:"execution"`
+	Complete    bool        `json:"complete"`
+	HTTPStatus  int         `json:"http_status,omitempty"`
+	Usage       *Usage      `json:"usage,omitempty"`
+	UsageSource UsageSource `json:"usage_source,omitempty"`
 }
 
 func (o Outcome) valid() bool {
@@ -51,6 +66,21 @@ func (o Outcome) valid() bool {
 				return false
 			}
 		}
+	}
+	switch o.UsageSource {
+	case "":
+		// A record written before this field existed. Recovery must keep
+		// reading it: an older journal is evidence, not corruption.
+	case UsageUpstream:
+		if o.Usage == nil || o.Execution != Executed {
+			return false
+		}
+	case UsageUnknown:
+		if o.Usage != nil {
+			return false
+		}
+	default:
+		return false
 	}
 	return true
 }

@@ -268,7 +268,7 @@ func TestNativeTerminalOutputBudget(t *testing.T) {
 			alreadySent := maxResponse - len(chunk) - len(nativeDone) + tc.extra
 			state := &nativeChatResponse{promptTokens: 1, outputBytes: alreadySent}
 			var emitted []string
-			usage, err := decodeStream(context.Background(), strings.NewReader(up), func(b []byte) error { emitted = append(emitted, string(b)); return nil }, state)
+			usage, _, err := decodeStream(context.Background(), strings.NewReader(up), func(b []byte) error { emitted = append(emitted, string(b)); return nil }, state)
 			if tc.extra == 0 {
 				if err != nil || usage != nil || !reflect.DeepEqual(emitted, []string{chunk, nativeDone}) || alreadySent+len(strings.Join(emitted, "")) != maxResponse {
 					t.Fatalf("exact budget: %q %v", emitted, err)

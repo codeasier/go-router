@@ -238,7 +238,7 @@ func (h *handler) chat(w http.ResponseWriter, r *http.Request) {
 	}
 	if o.Complete {
 		o.Execution = Executed
-		attempt.Completed(dispatcher.ChatUsage(o.Usage))
+		attempt.Completed(dispatcher.ChatUsage(o.Usage, nil))
 	}
 }
 

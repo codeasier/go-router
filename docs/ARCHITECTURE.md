@@ -193,6 +193,13 @@ Implemented in `Dockerfile` (distroless `nonroot`, no shell, read-only root file
 - Managed Volce, converted targets and Responses upstreams still abort the connection with `http.ErrAbortHandler` instead of ending it cleanly; they do not yet emit an error event.
 - See [ADR 0013](adr/0013-interrupted-stream-error-event.md).
 
+## 9.6 Usage evidence
+
+- The Chat lane validates `prompt_tokens`, `completion_tokens` and `total_tokens` as one all-or-unknown set, and now also reads `prompt_tokens_details.cached_tokens` and `completion_tokens_details.reasoning_tokens` as optional detail counters. Details never travel without validated core counters, and each counter is independently fail-closed: a missing container, a non-object, an ambiguous member, a null, a negative, a fractional or a string value leaves it unknown — nil, never zero.
+- `dispatcher.ChatUsage` maps those details to `attemptlog.Usage.CachedInput` and `ReasoningOutput`; a reported zero stays a zero and an absent counter stays nil.
+- `attemptlog.Outcome.UsageSource` records how usage was obtained: `upstream` with validated counters, `unknown` when nothing validated was observed (absent, ambiguous, estimated, negative, inconsistent, or no terminal observation). An empty value is a record written before the field existed and stays readable; inconsistent combinations are refused and still fence new dispatch.
+- See [ADR 0014](adr/0014-usage-details-and-quality.md).
+
 ## 10.1 Outbound destinations
 
 - An operator-supplied upstream URL is a destination decision, not only a syntax check.
