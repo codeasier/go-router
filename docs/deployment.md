@@ -77,6 +77,11 @@ Points that matter:
 - **Non-public upstreams are refused.** An operator-supplied base URL must
   resolve only to public addresses. `-allow-private-upstreams` exists for local
   development and tests; do not set it in a deployment.
+- **Ingress authentication is opt-in.** Set `GO_ROUTER_INGRESS_KEYS` or
+  `GO_ROUTER_INGRESS_KEYS_FILE` to require `Authorization: Bearer <key>` on
+  every inference route; the probes stay open. Without keys the listener is
+  unauthenticated, and a non-loopback bind logs a warning. See
+  [`docs/ingress-auth.md`](ingress-auth.md).
 
 ### Verifying an image
 

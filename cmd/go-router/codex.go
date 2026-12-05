@@ -67,7 +67,7 @@ func prepareCodex(addr string, options codexOptions, chat singlepilot.Routes, ob
 		cleanup()
 		return nil, nil, err
 	}
-	srv, err := server.NewLocalProviderWithOptions(addr, routes, obs.listener())
+	srv, err := server.NewLocalProviderWithOptions(addr, routes, obs.inference())
 	if err != nil {
 		cleanup()
 		return nil, nil, err

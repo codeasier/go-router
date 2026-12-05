@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/codeasier/go-router/internal/attemptlog"
+	"github.com/codeasier/go-router/internal/ingress"
 	"github.com/codeasier/go-router/internal/observability"
 	"github.com/codeasier/go-router/internal/server"
 )
@@ -28,6 +29,7 @@ type nodeObservability struct {
 	drain     *observability.Drain
 	attempts  *observability.AttemptObserver
 	gate      *readinessGate
+	ingress   *ingress.Authenticator
 }
 
 func newNodeObservability(logger *slog.Logger) nodeObservability {
@@ -52,6 +54,12 @@ func (o nodeObservability) lockReadiness() func() {
 	return o.gate.mu.Unlock
 }
 
+// withIngress returns a copy that authenticates inference requests.
+func (o nodeObservability) withIngress(auth *ingress.Authenticator) nodeObservability {
+	o.ingress = auth
+	return o
+}
+
 // listener returns the shared state for one listener. The listener name is not
 // configurable: each server constructor knows which listener it builds.
 func (o nodeObservability) listener() server.ListenerOptions {
@@ -61,6 +69,16 @@ func (o nodeObservability) listener() server.ListenerOptions {
 		Readiness: o.readiness,
 		Drain:     o.drain,
 	}
+}
+
+// inference returns the shared state for an inference listener: the signals of
+// listener() plus ingress authentication. The management and metrics listeners
+// keep listener(): they authenticate separately, or are loopback-only by
+// construction, and must not adopt the inference key set.
+func (o nodeObservability) inference() server.ListenerOptions {
+	opts := o.listener()
+	opts.Auth = o.ingress
+	return opts
 }
 
 func init() {

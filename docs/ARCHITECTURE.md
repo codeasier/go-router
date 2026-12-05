@@ -153,6 +153,14 @@ Driver decision: pure-Go `modernc.org/sqlite` behind `internal/store`, recorded 
 
 Implemented in `Dockerfile` (distroless `nonroot`, no shell, read-only root filesystem), `deploy/systemd/` and `docs/deployment.md`. The image's only writable path is the dispatch journal directory, which must be owner-only and owned by the runtime UID. Secrets are supplied at run time through the environment; no build argument carries one. `scripts/smoke-container.py` proves an unprivileged, read-only, drained run end to end and runs in CI.
 
+## 9.1 Ingress authentication
+
+- Service API-key authentication for the inference plane is opt-in: keys come from `GO_ROUTER_INGRESS_KEYS` and/or `GO_ROUTER_INGRESS_KEYS_FILE`, and a present-but-empty or malformed set stops startup.
+- Keys are validated, bounded, kept only as SHA-256 digests and compared in constant time; several keys may be accepted so a rotation has no gap.
+- Authentication runs inside request instrumentation and outside the route mux: a refusal is counted, logged and identified, and never reaches handler state. A drain refuses work first, and the local Host/Origin check still precedes authentication.
+- Liveness and readiness probes stay unauthenticated so a supervisor can observe a node; the management listener keeps its own keys and the metrics listener stays loopback-only.
+- See [ADR 0008](adr/0008-ingress-authentication.md) and [`docs/ingress-auth.md`](ingress-auth.md).
+
 ## 10.1 Outbound destinations
 
 - An operator-supplied upstream URL is a destination decision, not only a syntax check.

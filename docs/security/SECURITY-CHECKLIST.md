@@ -137,6 +137,31 @@ go test ./internal/repohygiene/             # no credential-shaped material in t
 | Proxy failure and SSRF tests pass | met | §4.1–4.7; `internal/netpolicy`, `internal/singlepilot/ssrf_test.go`, `internal/embeddingflight/policy_test.go`, `cmd/go-router/ssrf_test.go`, `TestGenericStrictProxyProcess` |
 | No secret material in repository history or fixtures | met | §6; two reviewed synthetic markers recorded in the allowlist |
 
+## Addendum — ingress authentication (2026-12-04, issue #2)
+
+This addendum covers the change merged after the M3.5 sign-off: service API-key
+authentication for the inference plane (ADR 0008). The re-review trigger "a new
+listener or bind rule" applies, so the affected rows are restated here.
+
+| # | Control | Status | Evidence |
+|---|---|---|---|
+| A-1 | Ingress authentication is opt-in; a present-but-empty or malformed key set stops startup and no key reaches a log, response or diagnostic | pass | `internal/ingress`; `cmd/go-router/ingress.go`; `TestIngressAuthenticatorIsOptInAndValidated`; `TestIngressConfigurationIsRefusedWithoutEcho` |
+| A-2 | Keys are held only as SHA-256 digests, bounded to 64, must be distinct, and every digest is compared for every request | pass | `internal/ingress/ingress.go`; `TestNewValidatesTheKeySet` |
+| A-3 | A refusal happens before handler state: no dispatch intent, no upstream call, fixed envelope, no echo of the presented value or any key | pass | `TestIngressRefusalRecordsNoIntent`; `TestWrapRefusesEveryUnauthorizedShape` |
+| A-4 | A refusal is still counted, logged and identified; a drain refuses work before any key is examined | pass | `internal/server/ingress_test.go`; `TestIngressAuthenticationProcess` |
+| A-5 | Only `Authorization: Bearer` is accepted; query and cookie credentials are refused | pass | `TestWrapRefusesEveryUnauthorizedShape`; `TestIngressAuthenticationProcess` |
+| A-6 | A service-key file must be an absolute, non-symlink, owner-only regular file of bounded size | pass | `cmd/go-router/ingress.go`; `TestIngressKeyFileMustBePrivateAndRegular`; `TestIngressKeyFilePermissionsAreEnforced` |
+| A-7 | Probes stay unauthenticated; the management and metrics listeners do not adopt the inference key set | pass | `TestProbeRoutesStayUnauthenticated`; `cmd/go-router/observability.go` `inference()` vs `listener()` |
+| A-8 | An unauthenticated listener on a non-loopback address warns at startup | pass | `TestUnauthenticatedListenerWarnsOnANonLoopbackBind` |
+
+Residual risks added by this change:
+
+| ID | Risk | Why accepted | Mitigation |
+|---|---|---|---|
+| R-9 | Authentication is opt-in, so an unconfigured node is still unauthenticated | Requiring a key would break every existing loopback deployment, test and smoke, and turn a local rehearsal into credential management | A non-loopback bind without keys logs a warning; `docs/ingress-auth.md` states that loopback and Host checks are not authentication |
+| R-10 | One key set authorizes every inference route and model of the listener | Per-model authorization needs an identity model that does not exist yet | Documented; a front end can scope callers |
+| R-11 | No rate limiting; admission slots bound concurrency only | Out of scope for this change | Tracked under M1.1 |
+
 ## Re-review triggers
 
 Repeat this review when any of the following changes: a new listener or bind

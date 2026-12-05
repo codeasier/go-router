@@ -17,7 +17,7 @@ const (
 )
 
 func prepareManagedVolce(addr, dir string, config *localConfiguration, maxInFlight int, obs nodeObservability) (*server.Server, func(), error) {
-	srv, err := server.NewLocalProviderWithOptions(addr, http.HandlerFunc(config.serveActive), obs.listener())
+	srv, err := server.NewLocalProviderWithOptions(addr, http.HandlerFunc(config.serveActive), obs.inference())
 	if err != nil {
 		return nil, nil, err
 	}
