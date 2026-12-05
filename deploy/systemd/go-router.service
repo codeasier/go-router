@@ -12,7 +12,8 @@ Group=go-router
 EnvironmentFile=/etc/go-router/go-router.env
 # Add the serving-mode flags here. A provider or synthetic mode requires a
 # numeric loopback -addr; keep it loopback unless a reviewed front end
-# terminates traffic for you.
+# terminates traffic for you. -ingress-rate-limit (requests per second) and
+# -ingress-rate-burst bound the inference request rate; both are optional.
 ExecStart=/usr/local/bin/go-router -addr 127.0.0.1:20128
 # SIGHUP reloads -config on Unix.
 ExecReload=/bin/kill -HUP $MAINPID

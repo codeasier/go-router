@@ -124,12 +124,17 @@ by these tests.
   opt-in key set from `GO_ROUTER_INGRESS_KEYS` / `GO_ROUTER_INGRESS_KEYS_FILE`,
   digest-only constant-time comparison, refusals inside instrumentation so no
   dispatch intent is recorded, probes exempt, and a warning when an
-  unauthenticated listener is not loopback. This branch adds the other half of
-  the M1.1 identifier criterion — `request_id` in every gateway error envelope,
-  including mid-stream failure frames, while an uninstrumented handler stays
-  byte-identical (ADR 0009). Not deployed. Rate limiting, per-model
-  authorization and `ReadTimeout`/`WriteTimeout`/`MaxHeaderBytes` on the default
-  inference listener remain open.
+  unauthenticated listener is not loopback. The M1.1 identifier criterion was
+  merged in PR #92: `request_id` in every gateway error envelope, including
+  mid-stream failure frames, while an uninstrumented handler stays
+  byte-identical (ADR 0009). This branch adds the last M1.1 scope item and the
+  missing socket bounds (ADR 0010): one opt-in token bucket per inference
+  listener after authentication, probes exempt, `429` with `Retry-After` and an
+  identified envelope that never reaches handler state, plus `ReadTimeout`,
+  `IdleTimeout` and `MaxHeaderBytes` on the default inference listener without a
+  `WriteTimeout` that would truncate a committed stream. Not deployed.
+  Per-model or per-route authorization and per-caller rate fairness remain open,
+  so #2 stays open.
 - #18: packaging and the security review were merged in PR #90: a distroless non-root image with a read-only root filesystem and an
   unprivileged container smoke, a hardened systemd example, an outbound
   destination policy for operator-supplied upstreams (`internal/netpolicy`,

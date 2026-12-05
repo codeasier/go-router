@@ -58,6 +58,8 @@ func run() int {
 	metricsAddr := flag.String("metrics-addr", "", "optional Prometheus metrics listener (numeric loopback address:port); serves /metrics and, with -pprof, /debug/pprof")
 	pprofEnabled := flag.Bool("pprof", false, "mount /debug/pprof on -metrics-addr; disabled by default")
 	drainTimeout := flag.Duration("drain-timeout", 10*time.Second, "graceful drain deadline for in-flight responses (1s to 10m)")
+	ingressRate := flag.Float64("ingress-rate-limit", 0, "inference request rate limit in requests per second; 0 disables limiting (at most 100000)")
+	ingressBurst := flag.Int("ingress-rate-burst", 0, "inference rate limit burst capacity in requests; 0 derives it from -ingress-rate-limit (1 to 100000)")
 	allowPrivate := flag.Bool("allow-private-upstreams", false, "permit loopback, private, link-local, shared, reserved and multicast upstream addresses for operator-configured base URLs; development and test only")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
@@ -140,7 +142,13 @@ func run() int {
 	if ingressAuth == nil && !loopbackListen(*addr) {
 		logger.Warn("inference listener is not loopback and ingress authentication is not configured")
 	}
-	obs := newNodeObservability(logger).withIngress(ingressAuth)
+	limiter, err := ingressLimiter(*ingressRate, *ingressBurst)
+	if err != nil {
+		// A fixed message: no configured value may reach the log.
+		logger.Error("invalid ingress rate limit configuration")
+		return 1
+	}
+	obs := newNodeObservability(logger).withIngress(ingressAuth).withLimiter(limiter)
 	if *pprofEnabled && *metricsAddr == "" {
 		logger.Error("pprof requires the metrics listener")
 		return 1

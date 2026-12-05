@@ -11,6 +11,7 @@ import (
 
 	"github.com/codeasier/go-router/internal/ingress"
 	"github.com/codeasier/go-router/internal/observability"
+	"github.com/codeasier/go-router/internal/ratelimit"
 )
 
 // maxProfileSeconds bounds a CPU profile. The metrics listener is loopback-only
@@ -36,6 +37,12 @@ type ListenerOptions struct {
 	// counted, logged and identified, and a drain still wins over it. A nil
 	// value leaves the listener unauthenticated.
 	Auth *ingress.Authenticator
+	// Limiter bounds the request rate of an inference listener. It is applied
+	// inside instrumentation, after authentication and outside the route mux,
+	// so a refusal is counted, logged and identified, an unauthenticated
+	// request cannot spend an authenticated caller's tokens, and no handler
+	// state changes. A nil value leaves the listener unlimited.
+	Limiter *ratelimit.Limiter
 }
 
 // authenticated applies ingress authentication to an inference handler. It sits
@@ -47,6 +54,22 @@ func (o ListenerOptions) authenticated(handler http.Handler) http.Handler {
 	}
 	return o.Auth.Wrap(handler)
 }
+
+// limited applies the request rate limit to an inference handler. It sits
+// inside instrumentation and after authentication, so an unauthenticated
+// request never reaches the bucket, and outside the route mux, so a refused
+// request never reaches handler state.
+func (o ListenerOptions) limited(handler http.Handler) http.Handler {
+	if o.Limiter == nil {
+		return handler
+	}
+	return o.Limiter.Wrap(handler, isProbeRoute)
+}
+
+// isProbeRoute reports whether a path is a liveness or readiness probe. Probes
+// stay observable while a node sheds load or drains, so they are exempt from
+// both ingress authentication and the request rate limit.
+func isProbeRoute(path string) bool { return path == "/healthz" || path == "/readyz" }
 
 // wrap instruments handler for the named listener. Request identifiers, the
 // drain gate, metrics and the access log all apply outside the handler, so a

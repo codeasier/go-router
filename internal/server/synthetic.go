@@ -52,8 +52,9 @@ func newLocalInference(addr string, routes http.Handler, writeTimeout time.Durat
 	// The Host and Origin check runs first: it is a locality check, not
 	// authentication, and it must not turn a foreign request into an
 	// authentication challenge. Ingress authentication then applies to every
-	// route except the probes.
-	guarded := opts.authenticated(mux)
+	// route except the probes, and the request rate limit applies after it, so
+	// an unauthenticated request cannot spend an authenticated caller's tokens.
+	guarded := opts.authenticated(opts.limited(mux))
 	guard := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != addr || len(r.Header.Values("Origin")) != 0 {
 			http.Error(w, "invalid local request", http.StatusForbidden)
