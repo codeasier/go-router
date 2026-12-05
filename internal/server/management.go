@@ -32,10 +32,11 @@ const (
 func dataPlaneReady() bool { return false }
 
 type nodeStatus struct {
-	NodeID          string  `json:"node_id"`
-	Ready           bool    `json:"ready"`
-	AppliedRevision *string `json:"applied_revision"`
-	AppliedDigest   *string `json:"applied_digest"`
+	NodeID          string   `json:"node_id"`
+	Ready           bool     `json:"ready"`
+	AppliedRevision *string  `json:"applied_revision"`
+	AppliedDigest   *string  `json:"applied_digest"`
+	Capabilities    []string `json:"capabilities,omitempty"`
 }
 
 // ManagementOptions configures the loopback management listener. Every field
@@ -65,6 +66,10 @@ type ManagementOptions struct {
 	// Observability carries the shared metrics, access log, readiness and drain
 	// state. A nil value keeps the listener exactly as it was.
 	Observability *ListenerOptions
+	// Capabilities is the node's advertised capability inventory. It is
+	// reported verbatim in the status document so a fleet controller can
+	// compare nodes without reading their configuration.
+	Capabilities []string
 }
 
 // NewManagement builds an optional read-only HTTP listener, independent of the
@@ -151,7 +156,11 @@ func newManagement(opts ManagementOptions) (*Server, error) {
 			ready, _ := opts.Observability.Readiness.State()
 			current.Ready = current.Ready && ready
 		}
-		writeJSON(w, http.StatusOK, makeNodeStatus(opts.NodeID, current))
+		status := makeNodeStatus(opts.NodeID, current)
+		// The status document is the only place that advertises the inventory;
+		// an apply receipt stays the four fields an operator compares.
+		status.Capabilities = opts.Capabilities
+		writeJSON(w, http.StatusOK, status)
 	})
 
 	s := &http.Server{

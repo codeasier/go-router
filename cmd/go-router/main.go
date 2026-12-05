@@ -62,10 +62,17 @@ func run() int {
 	ingressBurst := flag.Int("ingress-rate-burst", 0, "inference rate limit burst capacity in requests; 0 derives it from -ingress-rate-limit (1 to 100000)")
 	allowPrivate := flag.Bool("allow-private-upstreams", false, "permit loopback, private, link-local, shared, reserved and multicast upstream addresses for operator-configured base URLs; development and test only")
 	showVersion := flag.Bool("version", false, "print version and exit")
+	printConfig := flag.Bool("print-config", false, "print the effective configuration with secrets redacted and exit")
 	flag.Parse()
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	envOverrides, err := applyEnvironmentOverrides(flag.CommandLine)
+	if err != nil {
+		// The diagnostic names the variable and never echoes its value.
+		logger.Error("invalid environment configuration override", "err", err)
+		return 1
+	}
 	embeddings.allowPrivateUpstream = *allowPrivate
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if codex.loginRequested(flag.CommandLine) {
 		if err := codex.login(flag.CommandLine); err != nil {
 			logger.Error("Codex OAuth login failed", "err", err)
@@ -104,6 +111,16 @@ func run() int {
 	}
 	if *showVersion {
 		fmt.Printf("go-router %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
+		return 0
+	}
+	if *printConfig {
+		// Nothing has been opened yet: no listener, no journal, no upstream.
+		export, err := exportConfiguration(flag.CommandLine, envOverrides)
+		if err != nil {
+			logger.Error("could not export the effective configuration", "err", err)
+			return 1
+		}
+		fmt.Println(string(export))
 		return 0
 	}
 
@@ -379,6 +396,7 @@ func run() int {
 			ServiceKeys:   serviceKeys,
 			Identity:      config.identity,
 			Observability: &managementObservability,
+			Capabilities:  nodeCapabilities(flag.CommandLine),
 		}
 		if *adminConfigWrite {
 			opts.WriteKey = config.writeKey
