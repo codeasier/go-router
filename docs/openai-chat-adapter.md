@@ -32,8 +32,11 @@ The intended dispatcher integration is:
    nothing here proves whether an upstream executed or billed the request.
    Provider error bodies, redirect targets and downstream callback errors
    are not relayed or included in diagnostics. Missing, ambiguous or malformed
-   usage remains unknown. SSE only confirms usage in a separate final
-   usage frame.
+   usage remains unknown. In SSE, usage is confirmed by a separate final
+   usage frame, or — on the generic lane only — by the last frame that carried
+   choices when the endpoint reports it there; an earlier mid-stream counter is
+   never used, and the native and OpenCode Go lanes keep requiring the separate
+   frame. See [ADR 0015](adr/0015-final-content-frame-usage.md).
 
 Local fixture checks: `go test -race ./internal/openaichat ./internal/syntheticchat`.
 The test-only dispatcher runs against a TLS server on loopback. It checks

@@ -153,6 +153,14 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 	var sawChoices, sawUsageFrame bool
 	var usage *Usage
 	var details *chatwire.UsageDetails
+	// The last frame that carried choices. The generic lane accepts usage from
+	// that frame when the endpoint reports it there instead of in a separate
+	// usage-only frame, because it is the endpoint's final usage statement; an
+	// earlier counter can be a progress value. The native and OpenCode Go lanes
+	// keep the reference rule that only a separate final usage frame confirms
+	// usage, so their fixtures stay exact.
+	var lastContent chatwire.Payload
+	var sawLastContent bool
 	for ctx.Err() == nil {
 		event, ok := chatwire.NextEvent(r, &remaining)
 		if err := ctx.Err(); err != nil {
@@ -172,6 +180,12 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 			if !sawChoices {
 				return nil, nil, ErrIncompleteSSE
 			}
+			if projection == nil && usage == nil && sawLastContent && len(lastContent.Usage) != 0 {
+				usage = lastContent.ConfirmedUsage()
+				if usage != nil {
+					details = lastContent.ConfirmedUsageDetails()
+				}
+			}
 			if projection != nil {
 				// Finish with the same fixed frame reserved by the native
 				// encoder, irrespective of upstream comments or line endings.
@@ -187,9 +201,7 @@ func decodeStream(ctx context.Context, source io.Reader, emit func([]byte) error
 			}
 			if len(p.Choices) != 0 {
 				sawChoices = true
-				// Some compatible endpoints report cumulative usage on
-				// ordinary chunks. Only their separate final usage
-				// frame is recognized by this generic adapter.
+				lastContent, sawLastContent = p, true
 			} else {
 				if !sawChoices || len(p.Usage) == 0 {
 					return nil, nil, ErrIncompleteSSE

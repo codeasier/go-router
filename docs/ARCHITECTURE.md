@@ -198,7 +198,8 @@ Implemented in `Dockerfile` (distroless `nonroot`, no shell, read-only root file
 - The Chat lane validates `prompt_tokens`, `completion_tokens` and `total_tokens` as one all-or-unknown set, and now also reads `prompt_tokens_details.cached_tokens` and `completion_tokens_details.reasoning_tokens` as optional detail counters. Details never travel without validated core counters, and each counter is independently fail-closed: a missing container, a non-object, an ambiguous member, a null, a negative, a fractional or a string value leaves it unknown — nil, never zero.
 - `dispatcher.ChatUsage` maps those details to `attemptlog.Usage.CachedInput` and `ReasoningOutput`; a reported zero stays a zero and an absent counter stays nil.
 - `attemptlog.Outcome.UsageSource` records how usage was obtained: `upstream` with validated counters, `unknown` when nothing validated was observed (absent, ambiguous, estimated, negative, inconsistent, or no terminal observation). An empty value is a record written before the field existed and stays readable; inconsistent combinations are refused and still fence new dispatch.
-- See [ADR 0014](adr/0014-usage-details-and-quality.md).
+- A generic Chat stream may also confirm usage from its **last content frame** when the endpoint reports it there instead of in a separate usage-only frame; an earlier mid-stream counter is never used, the counters must still pass the all-or-unknown validation, a separate usage frame still wins, and an incomplete stream records nothing. The native and OpenCode Go lanes keep the reference rule that only a separate final usage frame confirms usage.
+- See [ADR 0014](adr/0014-usage-details-and-quality.md) and [ADR 0015](adr/0015-final-content-frame-usage.md).
 
 ## 10.1 Outbound destinations
 
