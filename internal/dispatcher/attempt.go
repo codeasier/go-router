@@ -179,6 +179,23 @@ func (a *Attempt) EndHTTP() {
 	}
 }
 
+// MessagesUsage maps validated original Anthropic Messages counters. Messages
+// reports no total, so TotalTokens stays nil: it is never synthesized from the
+// input and output counters, because those exclude the cached and created
+// tokens. A nil usage stays unknown, and a counter the upstream did not report
+// stays nil rather than becoming a zero.
+func MessagesUsage(u *chatwire.MessagesUsage) *attemptlog.Usage {
+	if u == nil {
+		return nil
+	}
+	return &attemptlog.Usage{
+		InputTokens:   u.InputTokens,
+		OutputTokens:  u.OutputTokens,
+		CachedInput:   u.CacheReadInputTokens,
+		CacheCreation: u.CacheCreationInputTokens,
+	}
+}
+
 // ChatUsage maps validated original Chat counters and their optional detail
 // counters. A nil usage stays unknown, and a detail counter the upstream did
 // not report stays nil rather than becoming a zero.

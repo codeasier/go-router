@@ -37,6 +37,15 @@ The intended dispatcher integration is:
    choices when the endpoint reports it there; an earlier mid-stream counter is
    never used, and the native and OpenCode Go lanes keep requiring the separate
    frame. See [ADR 0015](adr/0015-final-content-frame-usage.md).
+   An upstream that speaks Anthropic Messages is read with its own contract:
+   `input_tokens` and `output_tokens` must both be present as the core pair,
+   `cache_creation_input_tokens` and `cache_read_input_tokens` are optional and
+   degrade to unknown, and **no total is ever synthesized** — Messages reports
+   none, and its input counter excludes the cache counters. In a stream, input
+   comes from `message_start`, output must come from a `message_delta`, the last
+   statement per counter wins, a counter that decreases is untrustworthy, and
+   nothing is recorded before `message_stop`. See
+   [ADR 0016](adr/0016-messages-upstream-usage.md).
 
 Local fixture checks: `go test -race ./internal/openaichat ./internal/syntheticchat`.
 The test-only dispatcher runs against a TLS server on loopback. It checks

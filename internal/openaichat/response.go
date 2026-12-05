@@ -35,6 +35,11 @@ type Observation struct {
 	// UsageDetails accompanies a validated Usage and is nil whenever Usage is
 	// nil: detail counters are never reported without their core counters.
 	UsageDetails *chatwire.UsageDetails
+	// MessagesUsage carries the validated counters of an Anthropic Messages
+	// upstream. It is a separate shape rather than a Usage with a missing
+	// member, because Messages reports no total and its input counter excludes
+	// the cache counters. Nil means unknown, not zero.
+	MessagesUsage *chatwire.MessagesUsage
 }
 
 // Decode takes ownership of response.Body and closes it on every path.
