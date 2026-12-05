@@ -123,8 +123,13 @@ by these tests.
 - #5/#6 usage: cached and reasoning detail counters now reach the durable
   outcome, and every attempt records whether validated usage exists
   (`usage_source` `upstream` or `unknown`), which closes the "quality/coverage
-  is recorded" half of the #6 criterion. Messages usage without a reported total
-  still needs a pointer-based usage representation and stays open.
+  is recorded" half of the #6 criterion. This branch adds ADR 0015: a generic
+  Chat stream may confirm usage from its last content frame, which is what the
+  managed-Volce Chat lane this node serves actually reports — before it, every
+  streaming request on that lane was recorded as `unknown` while the
+  client-visible stream carried counters. The native and OpenCode Go lanes keep
+  the reference rule. Messages usage without a reported total still needs a
+  pointer-based usage representation and stays open.
 - #5: an interrupted Chat stream on the generic and native-Chat lanes now ends
   with one identified error event and never a fabricated terminal frame
   (ADR 0013, this branch), and the route boundary is pinned by goldens for
