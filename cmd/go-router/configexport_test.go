@@ -17,6 +17,7 @@ func newConfigFlagSet(t *testing.T) *flag.FlagSet {
 	fset.String("addr", ":20128", "")
 	fset.String("node-id", "", "")
 	fset.String("config", "", "")
+	fset.String("config-file", "", "")
 	fset.String("admin-addr", "", "")
 	fset.String("admin-store", "", "")
 	fset.Bool("management-config-write", false, "")
@@ -57,7 +58,9 @@ func TestEnvironmentOverridesAreAllowlistedAndNeverBeatAFlag(t *testing.T) {
 	t.Setenv("GO_ROUTER_VERSION", "true")
 	t.Setenv("GO_ROUTER_PRINT_CONFIG", "true")
 
-	applied, err := applyEnvironmentOverrides(fset)
+	explicit := map[string]bool{}
+	fset.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	applied, err := applyEnvironmentOverrides(fset, explicit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +86,7 @@ func TestEnvironmentOverridesAreAllowlistedAndNeverBeatAFlag(t *testing.T) {
 func TestEnvironmentOverrideRefusesAnUnparsableValueWithoutEchoingIt(t *testing.T) {
 	fset := newConfigFlagSet(t)
 	t.Setenv("GO_ROUTER_INGRESS_RATE_LIMIT", "not-a-number")
-	applied, err := applyEnvironmentOverrides(fset)
+	applied, err := applyEnvironmentOverrides(fset, map[string]bool{})
 	if err == nil {
 		t.Fatal("an unparsable override was accepted")
 	}
@@ -113,7 +116,7 @@ func TestExportRedactsSecretsAndReportsTheEffectiveConfiguration(t *testing.T) {
 	t.Setenv("GO_ROUTER_INGRESS_KEYS", sentinel)
 	t.Setenv("GO_ROUTER_MANAGEMENT_KEY", sentinel)
 
-	raw, err := exportConfiguration(fset, []string{"metrics-addr"})
+	raw, err := exportConfiguration(fset, configurationSources{EnvFlags: []string{"metrics-addr"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,6 +150,9 @@ func TestExportRedactsSecretsAndReportsTheEffectiveConfiguration(t *testing.T) {
 	}
 	if len(export.Overrides) != 1 || export.Overrides[0] != "metrics-addr" {
 		t.Fatalf("overrides = %v", export.Overrides)
+	}
+	if strings.Contains(string(raw), "configuration_file") {
+		t.Fatalf("export reported a configuration file that was not used:\n%s", raw)
 	}
 	set := map[string]bool{}
 	for _, secret := range export.Secrets {
@@ -200,7 +206,7 @@ func TestExportRefusesAnUnreadableConfigurationArtifact(t *testing.T) {
 	if err := fset.Parse([]string{"-config", filepath.Join(t.TempDir(), "missing.json")}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := exportConfiguration(fset, nil); err == nil {
+	if _, err := exportConfiguration(fset, configurationSources{}); err == nil {
 		t.Fatal("a missing configuration artifact was accepted")
 	}
 }

@@ -182,7 +182,8 @@ Implemented in `Dockerfile` (distroless `nonroot`, no shell, read-only root file
 - Serving flags may be overridden by `GO_ROUTER_<FLAG>` through an explicit allowlist; an explicit flag wins, action flags and routing inputs (`-chat-model-alias`) are never overridable, and variables with their own contract (secrets, outbound header snapshot, strict proxy URL) keep their meaning. An unparsable value stops the node with a value-free diagnostic.
 - `-print-config` exports the effective configuration as JSON and exits before anything is opened: build metadata, node ID, capability inventory, effective flags, the overrides the environment applied, secret **presence only**, and the applied managed artifact's path, revision and digest.
 - `GET /admin/v1/status` reports a sorted, deduplicated capability inventory derived from the effective configuration; an apply receipt stays the four fields an operator compares.
-- A YAML startup configuration file is accepted in direction and not implemented; see [ADR 0011](adr/0011-configuration-surface.md) and [`docs/configuration.md`](configuration.md).
+- `-config-file` (or `GO_ROUTER_CONFIG_FILE`) names one YAML document of flag names and scalar values. Precedence is command line, then environment, then file, then default; the file may set only allowlisted serving flags, may not name itself, and carries no secrets. The loader refuses a non-regular or oversized file, a second document, a duplicate key, a non-scalar, an alias and a null, with diagnostics that name the key and never echo a value. `gopkg.in/yaml.v3` is the only new direct dependency, and YAML being a superset of JSON means the same loader accepts JSON.
+- See [ADR 0011](adr/0011-configuration-surface.md), [ADR 0012](adr/0012-startup-configuration-file.md) and [`docs/configuration.md`](configuration.md).
 
 ## 10.1 Outbound destinations
 

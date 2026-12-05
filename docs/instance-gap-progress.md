@@ -136,9 +136,14 @@ by these tests.
   configuration surface of the same milestone (ADR 0011): an allowlisted
   `GO_ROUTER_<FLAG>` override that never touches action flags or routing inputs,
   a redacted `-print-config` export that opens nothing and reports secret
-  presence only, and a capability inventory in the management status. Not
-  deployed. A YAML startup configuration file, per-model or per-route
-  authorization and per-caller rate fairness remain open, so #2 stays open.
+  presence only, and a capability inventory in the management status. This
+  branch adds the last scope item (ADR 0012): a `-config-file` YAML startup
+  configuration file of flag names and scalar values, with precedence command
+  line > environment > file > default, the same allowlist as the environment,
+  no secrets, strict parsing with value-free diagnostics, and
+  `gopkg.in/yaml.v3` as the only new direct dependency. Not deployed.
+  Per-model or per-route authorization and per-caller rate fairness remain open,
+  so #2 stays open.
 - #18: packaging and the security review were merged in PR #90: a distroless non-root image with a read-only root filesystem and an
   unprivileged container smoke, a hardened systemd example, an outbound
   destination policy for operator-supplied upstreams (`internal/netpolicy`,
