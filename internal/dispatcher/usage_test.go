@@ -111,3 +111,28 @@ type roundTripper func(*http.Request) (*http.Response, error)
 func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func ptr64(n int64) *int64 { return &n }
+
+func TestMessagesUsageMapsCountersWithoutInventingATotal(t *testing.T) {
+	if MessagesUsage(nil) != nil {
+		t.Fatal("nil usage became a usage record")
+	}
+	u := MessagesUsage(&chatwire.MessagesUsage{
+		InputTokens:              ptr64(36),
+		OutputTokens:             ptr64(13),
+		CacheReadInputTokens:     ptr64(4),
+		CacheCreationInputTokens: ptr64(7),
+	})
+	if u == nil || *u.InputTokens != 36 || *u.OutputTokens != 13 ||
+		u.CachedInput == nil || *u.CachedInput != 4 || u.CacheCreation == nil || *u.CacheCreation != 7 {
+		t.Fatalf("usage = %+v", u)
+	}
+	// Messages reports no total, and its input counter excludes the cache
+	// counters, so a synthesized total would be a number nobody reported.
+	if u.TotalTokens != nil || u.ReasoningOutput != nil {
+		t.Fatalf("a total or reasoning counter was invented: %+v", u)
+	}
+	partial := MessagesUsage(&chatwire.MessagesUsage{InputTokens: ptr64(36), OutputTokens: ptr64(13)})
+	if partial.CachedInput != nil || partial.CacheCreation != nil || partial.TotalTokens != nil {
+		t.Fatalf("absent counters must stay unknown: %+v", partial)
+	}
+}

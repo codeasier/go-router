@@ -33,6 +33,24 @@ func TestUsageSourceValidation(t *testing.T) {
 	}
 }
 
+func TestMessagesShapedUsageIsValidUpstreamEvidence(t *testing.T) {
+	// A Messages upstream reports no total, and its input counter excludes the
+	// cache counters. The record must stay valid evidence without a total and
+	// without zero-filling anything.
+	in, out, cached, created := int64(36), int64(13), int64(4), int64(7)
+	usage := &Usage{InputTokens: &in, OutputTokens: &out, CachedInput: &cached, CacheCreation: &created}
+	if usage.TotalTokens != nil {
+		t.Fatal("fixture must not report a total")
+	}
+	outcome := Outcome{Execution: Executed, Complete: true, Usage: usage, UsageSource: UsageUpstream}
+	if !outcome.valid() {
+		t.Fatal("Messages usage without a total was rejected")
+	}
+	if usage.TotalTokens != nil {
+		t.Fatal("validation invented a total")
+	}
+}
+
 func TestUsageSourceIsRejectedAndFences(t *testing.T) {
 	for _, out := range []Outcome{
 		{Execution: Executed, Complete: true, UsageSource: UsageUpstream},

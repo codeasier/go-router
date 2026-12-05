@@ -128,8 +128,12 @@ by these tests.
   managed-Volce Chat lane this node serves actually reports — before it, every
   streaming request on that lane was recorded as `unknown` while the
   client-visible stream carried counters. The native and OpenCode Go lanes keep
-  the reference rule. Messages usage without a reported total still needs a
-  pointer-based usage representation and stays open.
+  the reference rule. This branch adds ADR 0016: an upstream that speaks
+  Anthropic Messages now records its `input_tokens`/`output_tokens` pair and its
+  cache counters instead of `unknown`, with no synthesized total — the node's
+  models are configured `auto`, so a `/v1/messages` client gets a native
+  Messages upstream that previously recorded nothing. Converted-to-Chat
+  streaming still observes only its terminal frame and stays open.
 - #5: an interrupted Chat stream on the generic and native-Chat lanes now ends
   with one identified error event and never a fabricated terminal frame
   (ADR 0013, this branch), and the route boundary is pinned by goldens for

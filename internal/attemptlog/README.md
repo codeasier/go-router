@@ -47,7 +47,12 @@ grows with retained attempt count; segmentation is not a constant-memory ledger.
 ## Usage evidence
 
 `Outcome.Usage` holds only validated original upstream counters; a counter the
-upstream did not report stays nil and is never zero-filled. `Outcome.UsageSource`
+upstream did not report stays nil and is never zero-filled. `total_tokens` is
+nil for an Anthropic Messages upstream, which reports no total: it is never
+synthesized from the input and output counters, because those exclude the cache
+counters. `Intent.Operation` records the upstream protocol, so a consumer can
+tell that a Messages record's `input_tokens` excludes `cached_input_tokens` and
+`cache_creation_tokens`, while a Chat record's input counter includes them. `Outcome.UsageSource`
 records how that evidence was obtained: `upstream` when `Usage` is present,
 `unknown` when no validated usage was observed — absent, ambiguous, estimated,
 negative or inconsistent counters, or no terminal observation at all. An empty

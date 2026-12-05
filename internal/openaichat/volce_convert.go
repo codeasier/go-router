@@ -179,7 +179,7 @@ func (p *VolceConverted) DecodeMedia(ctx context.Context, resp *http.Response, e
 			err = emit("application/json", data)
 		}
 		if err == nil {
-			o.Usage = observedAggregateUsage(p.target, source, media == "text/event-stream")
+			newUsageObserver(p.target).body(source, media == "text/event-stream", &o)
 		}
 	}
 	o.Complete = err == nil
@@ -246,6 +246,7 @@ func (p *VolceConverted) decodeConvertedStream(ctx context.Context, source io.Re
 	remaining, output := maxResponse, maxResponse
 	started := false
 	responseID := ""
+	observer := newUsageObserver(p.target)
 	for ctx.Err() == nil {
 		e, ok := chatwire.NextTypedEvent(r, &remaining)
 		if !ok {
@@ -258,6 +259,7 @@ func (p *VolceConverted) decodeConvertedStream(ctx context.Context, source io.Re
 			continue
 		}
 		var terminal bool
+		kind := ""
 		if bytes.Equal(e.Data, []byte("[DONE]")) {
 			if p.target != catalog.ProtocolChat || !started {
 				return ErrIncompleteSSE
@@ -265,7 +267,7 @@ func (p *VolceConverted) decodeConvertedStream(ctx context.Context, source io.Re
 			terminal = true
 		} else {
 			f, valid := requestFields(e.Data)
-			kind, _ := textValue(f["type"])
+			kind, _ = textValue(f["type"])
 			if !valid || !utf8.Valid(e.Data) || (e.Name != "" && e.Name != kind) {
 				return ErrInvalidResponse
 			}
@@ -329,9 +331,10 @@ func (p *VolceConverted) decodeConvertedStream(ctx context.Context, source io.Re
 			}
 		}
 		if terminal {
-			observation.Usage = observedEventUsage(p.target, e.Data)
+			observer.terminal(kind, e.Data, observation)
 			return nil
 		}
+		observer.event(kind, e.Data)
 	}
 	if err := ctx.Err(); err != nil {
 		return err

@@ -100,7 +100,7 @@ func (p *VolceNativeRequest) DecodeMedia(ctx context.Context, resp *http.Respons
 		}
 		err = sink(body)
 		if err == nil {
-			o.Usage = observedUsage(p.protocol, body)
+			newUsageObserver(p.protocol).body(body, false, &o)
 		}
 	}
 	o.Complete = err == nil
@@ -139,6 +139,7 @@ func (p *VolceNativeRequest) decodeStream(ctx context.Context, source io.Reader,
 	remaining := maxResponse
 	started := false
 	var responseID string
+	observer := newUsageObserver(p.protocol)
 	for ctx.Err() == nil {
 		e, ok := chatwire.NextTypedEvent(r, &remaining)
 		if !ok {
@@ -201,9 +202,10 @@ func (p *VolceNativeRequest) decodeStream(ctx context.Context, source io.Reader,
 			return err
 		}
 		if terminal {
-			observation.Usage = observedEventUsage(p.protocol, e.Data)
+			observer.terminal(typ, e.Data, observation)
 			return nil
 		}
+		observer.event(typ, e.Data)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
