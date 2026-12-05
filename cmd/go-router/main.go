@@ -131,7 +131,16 @@ func run() int {
 		logger.Error("admin store requires the management listener")
 		return 1
 	}
-	obs := newNodeObservability(logger)
+	ingressAuth, err := ingressAuthenticator()
+	if err != nil {
+		// A fixed message: no key, path or value may reach the log.
+		logger.Error("invalid ingress authentication configuration")
+		return 1
+	}
+	if ingressAuth == nil && !loopbackListen(*addr) {
+		logger.Warn("inference listener is not loopback and ingress authentication is not configured")
+	}
+	obs := newNodeObservability(logger).withIngress(ingressAuth)
 	if *pprofEnabled && *metricsAddr == "" {
 		logger.Error("pprof requires the metrics listener")
 		return 1
@@ -171,7 +180,7 @@ func run() int {
 	if *configPath != "" {
 		config = newLocalConfiguration(*configPath, key)
 	}
-	inference := server.NewWithOptions(*addr, obs.listener())
+	inference := server.NewWithOptions(*addr, obs.inference())
 	providerMode := false
 	genericEnabled := *genericBase != "" || *genericProvider != "" || *genericModels != ""
 	nativeChatEnabled := *volceModels != "" || *xaiModels != "" || *xiaomiModels != "" || *openCodeModels != ""

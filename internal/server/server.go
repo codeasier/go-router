@@ -35,7 +35,7 @@ func newDefault(addr string, opts ListenerOptions) *Server {
 	return &Server{
 		httpServer: &http.Server{
 			Addr:              addr,
-			Handler:           opts.wrap(observability.ListenerInference, mux),
+			Handler:           opts.wrap(observability.ListenerInference, opts.authenticated(mux)),
 			ReadHeaderTimeout: 5 * time.Second,
 		},
 	}

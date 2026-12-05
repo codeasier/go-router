@@ -28,7 +28,7 @@ func prepareProviderChat(addr, provider, models, base, volce, xai, xiaomi, regio
 	if err != nil {
 		return nil, nil, err
 	}
-	srv, err := server.NewLocalProviderWithOptions(addr, routes, obs.listener())
+	srv, err := server.NewLocalProviderWithOptions(addr, routes, obs.inference())
 	if err != nil {
 		cleanup()
 		return nil, nil, err

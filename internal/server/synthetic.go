@@ -49,12 +49,17 @@ func newLocalInference(addr string, routes http.Handler, writeTimeout time.Durat
 		mux.HandleFunc("GET /readyz", readinessHandler(opts.Readiness))
 	}
 	mux.Handle("/", routes)
+	// The Host and Origin check runs first: it is a locality check, not
+	// authentication, and it must not turn a foreign request into an
+	// authentication challenge. Ingress authentication then applies to every
+	// route except the probes.
+	guarded := opts.authenticated(mux)
 	guard := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != addr || len(r.Header.Values("Origin")) != 0 {
 			http.Error(w, "invalid local request", http.StatusForbidden)
 			return
 		}
-		mux.ServeHTTP(w, r)
+		guarded.ServeHTTP(w, r)
 	})
 	return &Server{httpServer: &http.Server{
 		Addr: addr, Handler: opts.wrap(observability.ListenerInference, guard),

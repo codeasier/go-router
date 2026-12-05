@@ -120,8 +120,14 @@ by these tests.
   attempt logs, a liveness/readiness split where readiness follows the published
   provider configuration and a drain that gates new work without truncating
   in-flight responses. Not deployed.
-- #18: packaging and the security review are implemented in this branch and not
-  deployed: a distroless non-root image with a read-only root filesystem and an
+- #2: the remaining M1.1 gap — service API-key authentication for ingress — is
+  implemented in this branch and not deployed: an opt-in key set from
+  `GO_ROUTER_INGRESS_KEYS` / `GO_ROUTER_INGRESS_KEYS_FILE`, digest-only
+  constant-time comparison, refusals inside instrumentation so no dispatch intent
+  is recorded, probes exempt, and a warning when an unauthenticated listener is
+  not loopback. Rate limiting, per-model authorization and request identifiers in
+  handler-level error bodies remain open.
+- #18: packaging and the security review were merged in PR #90: a distroless non-root image with a read-only root filesystem and an
   unprivileged container smoke, a hardened systemd example, an outbound
   destination policy for operator-supplied upstreams (`internal/netpolicy`,
   ADR 0007) with configuration-time and dial-time enforcement, a working-tree

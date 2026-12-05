@@ -177,7 +177,7 @@ func prepareEmbeddings(addr string, o embeddingOptions, chat *embeddingChatFlags
 	}
 	mux.HandleFunc("GET /v1/models", respond(map[string]any{"object": "list", "data": models}))
 	mux.HandleFunc("GET /readyz", respond(map[string]bool{"ready": true}))
-	s, err := server.NewLocalProviderWithOptions(addr, mux, obs.listener())
+	s, err := server.NewLocalProviderWithOptions(addr, mux, obs.inference())
 	if err != nil {
 		cleanup()
 		return nil, nil, err

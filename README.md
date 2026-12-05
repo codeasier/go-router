@@ -44,6 +44,7 @@ curl http://127.0.0.1:20128/healthz
 - [Roadmap](docs/ROADMAP.md)
 - [Two-instance operations pilot](docs/roadmap/fleet-pilot.md)
 - [Porting scope and invariants](docs/PORTING.md)
+- [Ingress authentication](docs/ingress-auth.md)
 - [Deployment: container image and systemd](docs/deployment.md)
 - [Security policy](SECURITY.md) and [M3.5 security checklist](docs/security/SECURITY-CHECKLIST.md)
 - [ADRs](docs/adr/)

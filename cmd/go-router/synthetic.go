@@ -17,7 +17,7 @@ func prepareSynthetic(addr, dir string, config *localConfiguration, logger *slog
 	if config == nil {
 		return nil, nil, errors.New("synthetic mode requires a local configuration")
 	}
-	srv, err := server.NewLocalSyntheticWithOptions(addr, http.HandlerFunc(config.serveActive), obs.listener())
+	srv, err := server.NewLocalSyntheticWithOptions(addr, http.HandlerFunc(config.serveActive), obs.inference())
 	if err != nil {
 		return nil, nil, err
 	}

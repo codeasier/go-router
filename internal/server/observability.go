@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/codeasier/go-router/internal/ingress"
 	"github.com/codeasier/go-router/internal/observability"
 )
 
@@ -30,6 +31,21 @@ type ListenerOptions struct {
 	// Drain refuses requests that start after a drain began. In-flight
 	// responses are never touched.
 	Drain *observability.Drain
+	// Auth authenticates callers of an inference listener. It is applied
+	// inside instrumentation and outside the route mux, so a refusal is still
+	// counted, logged and identified, and a drain still wins over it. A nil
+	// value leaves the listener unauthenticated.
+	Auth *ingress.Authenticator
+}
+
+// authenticated applies ingress authentication to an inference handler. It sits
+// inside instrumentation, so a refused request already has a request
+// identifier, and outside the route mux, so it never reaches handler state.
+func (o ListenerOptions) authenticated(handler http.Handler) http.Handler {
+	if o.Auth == nil {
+		return handler
+	}
+	return o.Auth.Wrap(handler)
 }
 
 // wrap instruments handler for the named listener. Request identifiers, the
