@@ -187,10 +187,19 @@ with tempfile.TemporaryDirectory(prefix="go-router-accept-") as directory, conte
 
     def wait_revision(proc, admin, node, revision, payload):
         digest = hashlib.sha256(payload).hexdigest()
-        return wait(proc, lambda: status(admin, node), lambda s: s == {
-            "node_id": ["pilot-a", "pilot-b"][node], "ready": True,
-            "applied_revision": revision, "applied_digest": digest,
-        })
+
+        def accepts(s):
+            if s.get("node_id") != ["pilot-a", "pilot-b"][node] or s.get("ready") is not True:
+                return False
+            if s.get("applied_revision") != revision or s.get("applied_digest") != digest:
+                return False
+            # The status document also advertises the node's capability
+            # inventory. An additive field must not break a field comparison,
+            # and the inventory must actually describe this node.
+            capabilities = s.get("capabilities")
+            return isinstance(capabilities, list) and "listener:inference" in capabilities
+
+        return wait(proc, lambda: status(admin, node), accepts)
 
     def observe_candidate(revision, payload, expected, expected_ready):
         path_candidate = path / f"{revision}.json"

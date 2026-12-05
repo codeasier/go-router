@@ -132,9 +132,13 @@ by these tests.
   listener after authentication, probes exempt, `429` with `Retry-After` and an
   identified envelope that never reaches handler state, plus `ReadTimeout`,
   `IdleTimeout` and `MaxHeaderBytes` on the default inference listener without a
-  `WriteTimeout` that would truncate a committed stream. Not deployed.
-  Per-model or per-route authorization and per-caller rate fairness remain open,
-  so #2 stays open.
+  `WriteTimeout` that would truncate a committed stream. This branch adds the
+  configuration surface of the same milestone (ADR 0011): an allowlisted
+  `GO_ROUTER_<FLAG>` override that never touches action flags or routing inputs,
+  a redacted `-print-config` export that opens nothing and reports secret
+  presence only, and a capability inventory in the management status. Not
+  deployed. A YAML startup configuration file, per-model or per-route
+  authorization and per-caller rate fairness remain open, so #2 stays open.
 - #18: packaging and the security review were merged in PR #90: a distroless non-root image with a read-only root filesystem and an
   unprivileged container smoke, a hardened systemd example, an outbound
   destination policy for operator-supplied upstreams (`internal/netpolicy`,

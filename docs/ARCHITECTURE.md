@@ -177,6 +177,13 @@ Implemented in `Dockerfile` (distroless `nonroot`, no shell, read-only root file
 - The default inference listener also bounds `ReadTimeout` (10s), `IdleTimeout` (30s) and `MaxHeaderBytes` (16 KiB) like the local listeners. It deliberately has no `WriteTimeout`: the drain deadline and the per-attempt context deadlines bound the work instead of truncating a committed stream.
 - See [ADR 0010](adr/0010-inference-listener-limits.md) and [`docs/rate-limits.md`](rate-limits.md).
 
+## 9.4 Configuration surface
+
+- Serving flags may be overridden by `GO_ROUTER_<FLAG>` through an explicit allowlist; an explicit flag wins, action flags and routing inputs (`-chat-model-alias`) are never overridable, and variables with their own contract (secrets, outbound header snapshot, strict proxy URL) keep their meaning. An unparsable value stops the node with a value-free diagnostic.
+- `-print-config` exports the effective configuration as JSON and exits before anything is opened: build metadata, node ID, capability inventory, effective flags, the overrides the environment applied, secret **presence only**, and the applied managed artifact's path, revision and digest.
+- `GET /admin/v1/status` reports a sorted, deduplicated capability inventory derived from the effective configuration; an apply receipt stays the four fields an operator compares.
+- A YAML startup configuration file is accepted in direction and not implemented; see [ADR 0011](adr/0011-configuration-surface.md) and [`docs/configuration.md`](configuration.md).
+
 ## 10.1 Outbound destinations
 
 - An operator-supplied upstream URL is a destination decision, not only a syntax check.

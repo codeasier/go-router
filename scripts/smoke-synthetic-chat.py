@@ -99,10 +99,20 @@ with tempfile.TemporaryDirectory(prefix="go-router-synthetic-") as tmp:
     try:
         await_result(lambda: list_models() == ["fixture/demo/chat"])
         assert request("/readyz")[0] == 200
-        await_result(lambda: management_status() == {
-            "node_id": "pilot-node", "ready": True, "applied_revision": "revision-one",
-            "applied_digest": hashlib.sha256(config.read_bytes()).hexdigest(),
-        })
+        def status_is(node_id, ready, revision, digest):
+            # The status document also carries the node's capability inventory;
+            # an additive field must not break a field comparison.
+            def accepts(status):
+                if status.get("node_id") != node_id or status.get("ready") is not ready:
+                    return False
+                if status.get("applied_revision") != revision or status.get("applied_digest") != digest:
+                    return False
+                capabilities = status.get("capabilities")
+                return isinstance(capabilities, list) and "listener:inference" in capabilities
+            return accepts
+
+        await_result(lambda: status_is("pilot-node", True, "revision-one",
+                                       hashlib.sha256(config.read_bytes()).hexdigest())(management_status()))
         ids = []
         for model, stream in [("fixture/demo/chat", False), ("fx/alias", True)]:
             code, headers, body = chat(model, stream)
@@ -121,10 +131,8 @@ with tempfile.TemporaryDirectory(prefix="go-router-synthetic-") as tmp:
         process.send_signal(signal.SIGHUP)
         await_result(lambda: list_models() == [])
         assert request("/readyz")[0] == 503
-        assert management_status() == {
-            "node_id": "pilot-node", "ready": False, "applied_revision": "revision-two",
-            "applied_digest": hashlib.sha256(config.read_bytes()).hexdigest(),
-        }
+        assert status_is("pilot-node", False, "revision-two",
+                         hashlib.sha256(config.read_bytes()).hexdigest())(management_status())
         assert [chat(name)[0] for name in ("fixture/demo/chat", "fx/alias")] == [404, 404]
         assert len(intents()) == 2
         print("PASS: reload removes the disabled model and alias without sending additional requests")
