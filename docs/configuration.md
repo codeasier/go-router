@@ -1,14 +1,15 @@
 # Configuration
 
-A node is configured by command-line flags, by an allowlisted set of
-environment overrides, and — for the provider and model catalog — by the managed
-configuration artifact published through the management API. Secrets are never
-flags and never appear in any export.
+A node is configured by command-line flags, by an optional YAML startup
+configuration file, by an allowlisted set of environment overrides, and — for
+the provider and model catalog — by the managed configuration artifact published
+through the management API. Secrets are never flags, never in the configuration
+file and never in any export.
 
 ## Precedence
 
 ```
-command-line flag  >  GO_ROUTER_<FLAG> environment override  >  flag default
+command-line flag  >  GO_ROUTER_<FLAG> environment override  >  configuration file  >  flag default
 ```
 
 An explicit flag always wins. An override applies only to a flag the command
@@ -17,7 +18,7 @@ the node before it binds anything, with a diagnostic that names the variable
 and never echoes its value:
 
 ```
-{"level":"ERROR","msg":"invalid environment configuration override","err":"invalid GO_ROUTER_INGRESS_RATE_LIMIT"}
+{"level":"ERROR","msg":"invalid configuration","err":"invalid GO_ROUTER_INGRESS_RATE_LIMIT"}
 ```
 
 ## Overridable flags
@@ -51,6 +52,34 @@ Deliberately **not** overridable:
   header snapshot (`GO_ROUTER_GENERIC_CHAT_HEADERS_JSON`) and the strict proxy
   URL (`GO_ROUTER_GENERIC_CHAT_STRICT_PROXY_URL`) keep their existing meaning.
 
+## Configuration file
+
+`-config-file` (or `GO_ROUTER_CONFIG_FILE`) names **one YAML document** whose
+keys are flag names and whose values are scalars:
+
+```yaml
+addr: 127.0.0.1:20128
+node-id: node-a
+metrics-addr: 127.0.0.1:20133
+ingress-rate-limit: 20
+ingress-rate-burst: 40
+drain-timeout: 30s
+pprof: false
+```
+
+- Only the flags in the table above may appear. An unknown key, an action flag,
+  a routing input (`chat-model-alias`) and the file's own path (`config-file`)
+  are refused rather than ignored.
+- Scalars are rendered as the string a flag expects; a duration must be written
+  as a string (`30s`).
+- The file carries **no secrets**: credentials stay in their environment
+  variables, or in a file named by an environment variable
+  (`GO_ROUTER_INGRESS_KEYS_FILE`).
+- The loader refuses a non-regular file, a file over 1 MiB, a second document, a
+  root that is not a mapping, a duplicate key, a non-scalar value, an alias and
+  a null. Diagnostics name the key and never echo a value.
+- YAML is a superset of JSON, so the same file may be written as JSON.
+
 ## Redacted export
 
 ```sh
@@ -70,6 +99,7 @@ journal, a database or an upstream:
   "capabilities": ["lifecycle:drain", "lifecycle:readiness", "limits:request-rate", "listener:inference", "observability:access-log", "observability:request-ids"],
   "flags": {"addr": "127.0.0.1:20128", "ingress-rate-limit": "20", "node-id": "node-a"},
   "environment_overrides": [],
+  "configuration_file": {"path": "/etc/go-router/go-router.yaml", "flags": ["addr", "ingress-rate-limit"]},
   "secrets": [{"name": "GO_ROUTER_INGRESS_KEYS", "set": false}, {"name": "GO_ROUTER_MANAGEMENT_KEY", "set": true}],
   "config": {"path": "/etc/go-router/node.json", "revision": "r1", "digest": "…64 hex…"}
 }
@@ -79,8 +109,9 @@ journal, a database or an upstream:
 - `config` is the applied managed artifact's path, revision and SHA-256 digest,
   loaded read-only. An unreadable artifact is an error rather than a partial
   export.
-- `environment_overrides` lists the flags the environment actually changed, so a
-  diff between two nodes shows what came from where.
+- `environment_overrides` lists the flags the environment actually changed and
+  `configuration_file` the path plus the flags the file applied, so a diff
+  between two nodes shows what came from where.
 
 The document is safe to paste into a ticket.
 
@@ -106,8 +137,9 @@ An apply receipt from `PUT /admin/v1/config` stays exactly
 `{node_id, ready, applied_revision, applied_digest}`: it is an operation
 receipt, not an inventory.
 
-## Not implemented yet
+## Decisions
 
-A **YAML configuration file** for node startup is accepted in direction but not
-implemented; see [ADR 0011](adr/0011-configuration-surface.md). Until it lands,
-configuration is flags plus the allowlisted environment overrides above.
+[ADR 0011](adr/0011-configuration-surface.md) covers the environment overrides,
+the redacted export and the capability inventory;
+[ADR 0012](adr/0012-startup-configuration-file.md) covers the configuration
+file, its precedence and its dependency.

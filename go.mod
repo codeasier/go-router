@@ -2,7 +2,10 @@ module github.com/codeasier/go-router
 
 go 1.26.2
 
-require modernc.org/sqlite v1.64.0
+require (
+	gopkg.in/yaml.v3 v3.0.1
+	modernc.org/sqlite v1.64.0
+)
 
 require (
 	github.com/dustin/go-humanize v1.1.0 // indirect

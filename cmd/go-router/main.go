@@ -63,12 +63,14 @@ func run() int {
 	allowPrivate := flag.Bool("allow-private-upstreams", false, "permit loopback, private, link-local, shared, reserved and multicast upstream addresses for operator-configured base URLs; development and test only")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	printConfig := flag.Bool("print-config", false, "print the effective configuration with secrets redacted and exit")
+	// applyConfiguration resolves this flag and GO_ROUTER_CONFIG_FILE.
+	_ = flag.String("config-file", "", "optional YAML startup configuration file of serving flags; a command-line flag and then GO_ROUTER_<FLAG> override it")
 	flag.Parse()
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	envOverrides, err := applyEnvironmentOverrides(flag.CommandLine)
+	sources, err := applyConfiguration(flag.CommandLine)
 	if err != nil {
-		// The diagnostic names the variable and never echoes its value.
-		logger.Error("invalid environment configuration override", "err", err)
+		// The diagnostic names the flag or variable and never echoes a value.
+		logger.Error("invalid configuration", "err", err)
 		return 1
 	}
 	embeddings.allowPrivateUpstream = *allowPrivate
@@ -115,7 +117,7 @@ func run() int {
 	}
 	if *printConfig {
 		// Nothing has been opened yet: no listener, no journal, no upstream.
-		export, err := exportConfiguration(flag.CommandLine, envOverrides)
+		export, err := exportConfiguration(flag.CommandLine, sources)
 		if err != nil {
 			logger.Error("could not export the effective configuration", "err", err)
 			return 1

@@ -33,7 +33,7 @@ var actionFlags = map[string]bool{
 // outbound header snapshot, the strict proxy URL) is never reinterpreted here.
 var environmentFlags = map[string]bool{
 	"addr": true, "admin-addr": true, "admin-store": true, "node-id": true,
-	"config": true, "synthetic-journal": true,
+	"config": true, "config-file": true, "synthetic-journal": true,
 	"generic-chat-base-url": true, "generic-chat-provider": true, "generic-chat-models": true,
 	"generic-chat-protocol": true, "generic-chat-journal": true, "chat-max-in-flight": true,
 	"volce-chat-models": true, "xai-chat-models": true, "xai-responses": true,
@@ -71,12 +71,10 @@ func envName(flagName string) string {
 
 // applyEnvironmentOverrides applies GO_ROUTER_<FLAG> to every allowlisted
 // serving flag the command line did not set, and returns the flags it changed.
-// An explicit flag always wins, and an unparsable value stops the node before
-// anything is opened. The diagnostic names the variable and never echoes its
-// value.
-func applyEnvironmentOverrides(fset *flag.FlagSet) ([]string, error) {
-	explicit := map[string]bool{}
-	fset.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+// An explicit flag always wins, an environment value overrides the
+// configuration file, and an unparsable value stops the node before anything is
+// opened. The diagnostic names the variable and never echoes its value.
+func applyEnvironmentOverrides(fset *flag.FlagSet, explicit map[string]bool) ([]string, error) {
 	applied := []string{}
 	var failure error
 	fset.VisitAll(func(f *flag.Flag) {
@@ -185,23 +183,29 @@ type configArtifact struct {
 	Digest   string `json:"digest,omitempty"`
 }
 
+type configurationFile struct {
+	Path  string   `json:"path"`
+	Flags []string `json:"flags"`
+}
+
 type configurationExport struct {
-	Version      string            `json:"version"`
-	Commit       string            `json:"commit"`
-	Built        string            `json:"built"`
-	NodeID       string            `json:"node_id"`
-	Capabilities []string          `json:"capabilities"`
-	Flags        map[string]string `json:"flags"`
-	Overrides    []string          `json:"environment_overrides"`
-	Secrets      []secretReference `json:"secrets"`
-	Config       *configArtifact   `json:"config,omitempty"`
+	Version      string             `json:"version"`
+	Commit       string             `json:"commit"`
+	Built        string             `json:"built"`
+	NodeID       string             `json:"node_id"`
+	Capabilities []string           `json:"capabilities"`
+	Flags        map[string]string  `json:"flags"`
+	Overrides    []string           `json:"environment_overrides"`
+	File         *configurationFile `json:"configuration_file,omitempty"`
+	Secrets      []secretReference  `json:"secrets"`
+	Config       *configArtifact    `json:"config,omitempty"`
 }
 
 // exportConfiguration renders the effective configuration with every secret
 // reduced to a presence flag. It reads the node configuration artifact when one
 // is configured, because its revision and digest are the node's applied
 // identity; it opens no journal, binds no listener and contacts no upstream.
-func exportConfiguration(fset *flag.FlagSet, overrides []string) ([]byte, error) {
+func exportConfiguration(fset *flag.FlagSet, sources configurationSources) ([]byte, error) {
 	flags := map[string]string{}
 	fset.VisitAll(func(f *flag.Flag) {
 		if !actionFlags[f.Name] {
@@ -213,6 +217,7 @@ func exportConfiguration(fset *flag.FlagSet, overrides []string) ([]byte, error)
 		_, set := os.LookupEnv(name)
 		secrets = append(secrets, secretReference{Name: name, Set: set})
 	}
+	overrides := sources.EnvFlags
 	if overrides == nil {
 		overrides = []string{}
 	}
@@ -225,6 +230,13 @@ func exportConfiguration(fset *flag.FlagSet, overrides []string) ([]byte, error)
 		Flags:        flags,
 		Overrides:    overrides,
 		Secrets:      secrets,
+	}
+	if sources.FilePath != "" {
+		fileFlags := sources.FileFlags
+		if fileFlags == nil {
+			fileFlags = []string{}
+		}
+		export.File = &configurationFile{Path: sources.FilePath, Flags: fileFlags}
 	}
 	if path := flags["config"]; path != "" {
 		snapshot, err := nodeconfig.Load(path)
